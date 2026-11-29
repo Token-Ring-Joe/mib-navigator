@@ -99,6 +99,7 @@ install(FILES
     docs/query-macros-milestone-4.md
     docs/credential-protection-design.md
     docs/release-readiness-validation.md
+    docs/recovery-checkpoint-2026-11-28.md
     docs/manual-real-device-acceptance.md
     docs/third-party-dependencies.md
     docs/mib-library-v1.md

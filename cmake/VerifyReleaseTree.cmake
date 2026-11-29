@@ -30,6 +30,7 @@ set(required_files
     "query-macros-milestone-4.md"
     "credential-protection-design.md"
     "release-readiness-validation.md"
+    "recovery-checkpoint-2026-11-28.md"
     "manual-real-device-acceptance.md"
     "third-party-dependencies.md"
     "NOTICE.md"
@@ -81,6 +82,30 @@ foreach(relative_path IN LISTS required_files)
     if(NOT EXISTS "${root}/${relative_path}")
         message(FATAL_ERROR "Required release file is missing: ${relative_path}")
     endif()
+endforeach()
+
+# The installed guides travel together. Check their local links against the
+# package rather than the source tree, where an omitted guide would still exist.
+file(GLOB packaged_guides "${root}/*.md")
+foreach(guide IN LISTS packaged_guides)
+    file(READ "${guide}" guide_text)
+    # Consume links individually: a MATCHALL result contains unmatched ']'
+    # characters, which prevent CMake lists from separating adjacent matches.
+    while(guide_text MATCHES "\\]\\(([^)]+)\\)")
+        set(target "${CMAKE_MATCH_1}")
+        string(FIND "${guide_text}" "${CMAKE_MATCH_0}" link_start)
+        string(LENGTH "${CMAKE_MATCH_0}" link_length)
+        math(EXPR link_end "${link_start} + ${link_length}")
+        string(SUBSTRING "${guide_text}" ${link_end} -1 guide_text)
+        if(target MATCHES "^[A-Za-z][A-Za-z0-9+.-]*:" OR target MATCHES "^#")
+            continue()
+        endif()
+        string(REGEX REPLACE "#.*$" "" target "${target}")
+        if(NOT target STREQUAL "" AND NOT EXISTS "${root}/${target}")
+            get_filename_component(guide_name "${guide}" NAME)
+            message(FATAL_ERROR "Packaged Markdown link target is missing: ${guide_name} -> ${target}")
+        endif()
+    endwhile()
 endforeach()
 
 file(GLOB_RECURSE packaged_entries RELATIVE "${root}" "${root}/*")

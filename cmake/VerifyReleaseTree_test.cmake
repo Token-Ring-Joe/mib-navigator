@@ -48,6 +48,22 @@ foreach(name IN ITEMS credential-identities.conf.v2.json CREDENTIAL-IDENTITIES.C
 endforeach()
 check_policy(clean)
 
+# A guide can link to another packaged file, an anchor, or an external URL.
+# Missing local targets must fail even when they are not in required_files.
+file(MAKE_DIRECTORY "${SNMPB_FIXTURE_DIR}/notes")
+file(WRITE "${SNMPB_FIXTURE_DIR}/notes/detail.md" "# Detail\n")
+file(WRITE "${SNMPB_FIXTURE_DIR}/notes/second.md" "# Another detail\n")
+file(WRITE "${SNMPB_FIXTURE_DIR}/getting-started.md"
+    "[Details](notes/detail.md#detail) [Here](#local) [Web](https://example.invalid/guide) [More](notes/second.md)\n")
+check_policy(clean)
+file(REMOVE "${SNMPB_FIXTURE_DIR}/notes/second.md")
+execute_process(COMMAND "${CMAKE_COMMAND}" "-DSNMPB_PACKAGE_ROOT=${SNMPB_FIXTURE_DIR}"
+    -P "${verifier}" RESULT_VARIABLE link_result OUTPUT_VARIABLE link_out ERROR_VARIABLE link_err)
+if(link_result EQUAL 0 OR NOT "${link_err}" MATCHES "Packaged Markdown link target is missing")
+    message(FATAL_ERROR "A guide with a missing local target was accepted: ${link_out}${link_err}")
+endif()
+file(WRITE "${SNMPB_FIXTURE_DIR}/getting-started.md" "inert fixture")
+
 # The Qt-inventory rule, forced on so every host checks it: present passes, missing is rejected.
 execute_process(COMMAND "${CMAKE_COMMAND}" "-DSNMPB_PACKAGE_ROOT=${SNMPB_FIXTURE_DIR}" -DSNMPB_REQUIRE_QT_INVENTORIES=ON
     -P "${verifier}" RESULT_VARIABLE with_result OUTPUT_VARIABLE with_out ERROR_VARIABLE with_err)
