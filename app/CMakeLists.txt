@@ -1295,6 +1295,17 @@ if(BUILD_TESTING)
     # timeout. Leave enough outer margin for both launches and CMake setup.
     set_tests_properties(snmpb.launch-smoke PROPERTIES TIMEOUT 120)
 
+    add_test(NAME snmpb.ui-matrix
+        COMMAND ${CMAKE_COMMAND}
+            -DSNMPB_EXECUTABLE=$<TARGET_FILE:snmpb>
+            -DSNMPB_QT_BIN_DIR=$<TARGET_FILE_DIR:Qt6::Core>
+            -DSNMPB_RUNTIME_DATA_DIR=$<TARGET_FILE_DIR:snmpb>
+            -DSNMPB_SOURCE_DIR=${PROJECT_SOURCE_DIR}
+            -DSNMPB_SMOKE_DIR=${CMAKE_CURRENT_BINARY_DIR}/ui-matrix
+            -DSNMPB_TEST_TIMEOUT_SCALE=${SNMPB_TEST_TIMEOUT_SCALE}
+            -P ${PROJECT_SOURCE_DIR}/cmake/RunSnmpbUiMatrix.cmake)
+    set_tests_properties(snmpb.ui-matrix PROPERTIES TIMEOUT 420)
+
     add_test(NAME snmpb.smoke-environment
         COMMAND ${CMAKE_COMMAND}
             -DSNMPB_FIXTURE_DIR=${CMAKE_CURRENT_BINARY_DIR}/smoke-environment-fixture

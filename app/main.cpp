@@ -360,6 +360,15 @@ int main( int argc, char ** argv )
                              << description << Qt::endl;
                 passed = passed && condition;
             };
+            if (qEnvironmentVariableIsSet("SNMPB_UI_MATRIX")) {
+                bool valid = false;
+                const double requestedScale = qEnvironmentVariable("QT_SCALE_FACTOR").toDouble(&valid);
+                smoke_output << "launch-smoke: UI-MATRIX scale=" << mw.devicePixelRatioF()
+                             << " font-points=" << app.font().pointSizeF()
+                             << " platform=" << QGuiApplication::platformName() << Qt::endl;
+                check(valid && qAbs(mw.devicePixelRatioF() - requestedScale) < 0.01,
+                      "UI matrix uses the requested device pixel ratio");
+            }
 
             // Record what the Environment build reported, so scripted tests can verify
             // that problems are tolerated and described.
@@ -796,6 +805,28 @@ int main( int argc, char ** argv )
                     auto *control = mw.findChild<QWidget *>(name);
                     if (control && control->isVisible() && control->isEnabled() && (control->focusPolicy() & Qt::TabFocus))
                         check(reached.contains(control), qPrintable(QString("Tab reaches %1").arg(name)));
+                }
+                target->setFocus();
+                QKeyEvent forward(QEvent::KeyPress, Qt::Key_Tab, Qt::NoModifier);
+                QApplication::sendEvent(target, &forward);
+                QWidget *next = QApplication::focusWidget();
+                QKeyEvent backward(QEvent::KeyPress, Qt::Key_Backtab, Qt::ShiftModifier);
+                if (next) QApplication::sendEvent(next, &backward);
+                check(next && next != target && QApplication::focusWidget() == target,
+                      "Shift+Tab reverses connection-bar keyboard navigation");
+                for (const char *name : {"WorkbenchFocusDocument", "WorkbenchFocusTarget"}) {
+                    auto *action = mw.findChild<QAction *>(name);
+                    const QKeyCombination chord = action->shortcut()[0];
+                    QWidget *receiver = QApplication::focusWidget();
+                    QKeyEvent press(QEvent::KeyPress, chord.key(), chord.keyboardModifiers());
+                    QKeyEvent release(QEvent::KeyRelease, chord.key(), chord.keyboardModifiers());
+                    QApplication::sendEvent(receiver, &press);
+                    QApplication::sendEvent(receiver, &release);
+                    QCoreApplication::processEvents();
+                    QWidget *expected = QByteArray(name) == "WorkbenchFocusTarget" ? static_cast<QWidget *>(target)
+                        : mw.findChild<QTableWidget *>("StructuredQueryResults");
+                    check(QApplication::focusWidget() == expected,
+                          "configured shortcut key events reach the real workbench control");
                 }
                 focus("WorkbenchFocusDocument", mw.findChild<QTableWidget *>("StructuredQueryResults"));
             }
