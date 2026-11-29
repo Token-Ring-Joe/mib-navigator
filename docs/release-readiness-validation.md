@@ -1,158 +1,141 @@
-# Release-readiness validation — 2026-11-28
+# Release-readiness validation — completed 2026-11-29
 
-Owner scope: perform the autonomous steps identified in the project status
-review. Work starts from clean `modernize/qt6-cmake` at `67c5ff9f`. This is a
-local release-readiness follow-up; the version remains 1.0.0-rc2. The original
-validation pass excluded Git writes. On November 28 the owner requested an
-immediate project audit and Git/source preservation because of suspected ESXi
-instability, authorizing a recovery commit and pushes to the development branch
-on origin and nas. See [the recovery handoff](recovery-checkpoint-2026-11-28.md).
-No merge, tag, release publication, desktop launch or physical-device SNMP is included.
+The owner requested autonomous release-readiness work, emergency preservation
+because of suspected ESXi instability, then completion of the remaining headless
+checks. The tested code checkpoint is `54c138684e5e5a7cb0557e129bc289275f63c02a`
+on `modernize/qt6-cmake`. Later documentation updates do not change its runtime.
+The version remains 1.0.0-rc2; no merge, tag or public release was made. No desktop
+GUI was launched and no real SNMP device was contacted.
 
-## Changes and review
+## Implemented behavior and defects fixed
 
-- The libsmi fallback diagnostic formatter used `unsigned long` for `%p`,
-  truncating address bits on Windows LLP64. It now uses `uintptr_t`. A new
-  portable formatting regression supplies upper address bits and checks the
-  complete hexadecimal result. No parser grammar or diagnostics golden changed.
-- Windows socket-conversion availability is checked by CMake against the SDK
-  and `ws2_32`. When available, SDK declarations replace the vendor fallbacks;
-  the fallback header no longer redeclares an imported function. Numeric IPv4,
-  IPv6 and IPv4-mapped IPv6 round trips are covered without network requests.
-  Native Windows CI is still needed for the changed Windows branch.
-- The Profiles dependency tooltip now explains `ExactProfileMember` instead of
-  returning an empty reason. The existing refresh workflow asserts the text.
-- `SNMPB_TEST_TIMEOUT_SCALE` defaults to 1. Slower sanitizer runs may set 3 to
-  multiply explicit CTest and child-process deadlines consistently. Assertions,
-  operation retry settings and responsiveness thresholds are unchanged.
-- A headless application regression blocks the parser worker, closes the real
-  window, and checks the five-second deadline, later aboutToQuit saves, settings
-  and log flush, and process exit. The block exists only in isolated smoke mode;
-  it closes the earlier gap between the engine child-process test and main().
-- Startup-close fixtures now explicitly configure a task-owned synthetic MIB
-  collection. Their previous empty settings could select the user's default
-  Documents collection despite isolating the settings files themselves. The
-  reset fixture now creates both isolated settings and the collection before
-  every close-state run.
-- The release-tree policy omitted `credentials.vault`. A regression first
-  reproduced acceptance of a nested vault, then passed after adding the vault
-  name to the case-insensitive private-file rejection list. Explicit install
-  rules already excluded runtime data; this closes a verification gap rather
-  than evidence that a published archive contained credentials.
-- Qt-bundling package verification now requires both Qt Base and Qt SVG SPDX
-  inventories. A missing-QtSvg regression reproduced the previous acceptance
-  gap before the fix. The downloaded November 27 CI archives already include
-  all six Base/SVG source/binary/JSON inventories and no private runtime files;
-  their manifests and hashes are retained as baseline evidence.
-- Current status, macro completion, paused Watch restore, opt-in vault security,
-  global context, Log placement, parser shutdown and published/development
-  release boundaries are reconciled. Historical validation evidence remains
-  dated. The package includes the current macro/protection/validation documents.
+The preserved readiness changes retain full pointer addresses in the libsmi
+fallback formatter on Windows LLP64, select SDK socket conversion declarations
+without conflicting DLL imports, explain exact-file dependency providers, isolate
+startup-close test collections, test the real bounded parser shutdown/save path,
+and reject credential vaults or missing Qt Base/SVG inventories in packages.
+Parser/scanner sources and historical expected diagnostics were not regenerated.
 
-Library provider/dependency authority, Automatic/Custom membership, active
+The autonomous follow-up found and fixed two additional deployment defects:
+
+- The validation guide linked to a recovery handoff that install rules omitted.
+  The handoff is now installed. Release verification checks local file targets
+  in top-level Markdown guides; a negative regression removes a secondary
+  linked file after valid links, anchors and external URLs. The regression
+  reproduced acceptance before the fix and rejects it afterward.
+- The Windows executable and Qt Core/Gui imported five MSVC runtime DLLs absent
+  from the recovery archive. CI runners already had those libraries, masking
+  the missing package dependencies. CMake now discovers release redistributables
+  from the configured Visual Studio toolchain and installs them beside the app.
+  Qt owns Qt deployment; CMake owns compiler-runtime deployment. The policy
+  rejects omission of each of the five observed imports. Final native archives
+  include the runtime; the import/architecture audit is retained with evidence.
+  Published RC2 predates this fix; its getting-started guidance includes the
+  Microsoft x64 Redistributable prerequisite if a runtime DLL is missing.
+
+Runtime discovery follows [CMake's supported module](https://cmake.org/cmake/help/latest/module/InstallRequiredSystemLibraries.html)
+and [Microsoft's redistribution guidance](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files).
+Compiler directories and minor versions are not hard-coded.
+
+## Validation results
+
+- **Complete Linux Debug suite: 79/79 passed**, 1,736.47 seconds, including all
+  **27 tolerance scenarios** and **5/5 libsmi goldens**. Local timeout scale 2.
+- **Full ASAN tolerance workflow: 1/1 passed**, covering all **27 scenarios**,
+  2,648.80 seconds, scale 3, `detect_leaks=0:halt_on_error=1`. The previously
+  interrupted run is now closed by a completed JSON/XML record and detailed log.
+- **Release focused: 8/8 passed**, including strengthened package policy, pointer
+  formatting, numeric IPv4/IPv6 round trips and all five goldens. Earlier retained
+  readiness checks also passed 16/16 Debug focused and 19/19 Release focused.
+- The unchanged runtime implementation retains **11/11 strict ASAN checks** with
+  leak detection on and **13/13 ASAN startup/shutdown/golden checks** with leak
+  detection off from the preceding pass. This is not a claim of a leak-free app.
+- [Native CI for `54c13868`](https://github.com/Token-Ring-Joe/mib-navigator/actions/runs/46213654086)
+  passed on **Linux, Windows and macOS: 78/78 each**, five goldens each, Release
+  staging, archive creation and extracted-tree verification. CI excludes
+  launch-smoke; local full-suite and installed/extracted smoke cover it. The
+  earlier recovery and guide-fix native runs also passed. CI timeout scale is 1.
+- Fresh installed and extracted Linux builds passed startup/restart, disabled
+  transport handling, bounded shutdown/late-save/log flush and scripted loopback
+  SNMP workflows. These are application workflows, not helper-only tests.
+- Installed/build/extracted executable bytes match:
+  `b4b89fa1609d82f74d10866b378733f223d4fda7c16210bf7ff30414c93505e1`.
+  All **355 installed MIB/PIB files** match source/build bytes. `ldd` reports
+  **no missing libraries**. Final documentation is reinstalled and repackaged
+  after this report update; runtime bytes remain the tested checkpoint above.
+- All three downloaded native archives pass byte inventories, document-target,
+  private-file and Qt notice/inventory checks. Windows PE imports are checked
+  against packaged Qt/MSVC DLLs; runtime DLLs have x64 architecture. These static
+  audits supplement native CI and do not replace desktop acceptance.
+- Linux/Windows/Darwin policy fixtures accept complete trees and reject missing
+  executables, linked guides and required MSVC runtime DLLs. Fixture platform
+  branches are not native binary execution.
+- The final source audit compares the 2,029-file implementation freeze,
+  **422 protected MIB/PIB files** plus four parser/scanner sources, and **1,272
+  personal settings/MIB files**. Only the reviewed packaging/notice changes
+  differ from the prior implementation; protected and personal files match.
+  `git diff --check`, LF endings and source Markdown targets pass.
+
+The follow-up spans **12 project files** from the recovery checkpoint. No
+file-scope guardrail triggered, unexpected scope expansion occurred, or generated
+repository `manual-validation/` output was changed.
+
+## Architecture and remaining limitations
+
+Library provider/dependency knowledge, Automatic/Custom membership, selected
 Profile plans, immutable Environments and serialized libsmi ownership are
-unchanged. No second MIB state owner, parser pointer, stored model index or new
-persistence schema is introduced. Editor Verify still restores the live parser
-with an uncached parse; first-load and planning performance remain known limits.
+unchanged. No second MIB authority, persistence schema, long-lived parser pointer
+or saved Qt index is introduced. Compiler-runtime deployment now has one explicit
+owner instead of relying on a Qt deployment probe that could silently omit it.
+Third-party targets remain independent. No deferred feature was reopened.
 
-## Validation
+Editor Verify still restores the live parser with an uncached parse. First-load
+and planning performance, residual generated-scanner/range-list leaks and true
+parser cancellation remain separate work. Shutdown retains its five-second
+bound. Broad ASAN checks disable leak detection for those documented residuals;
+strict isolated checks retain it.
 
-The November 28 recovery audit verified the retained results against the current
-implementation freeze (2,029 files). These are existing completed runs, not a
-claim that the emergency audit repeated the entire suite:
+Local build logs contain **zero compiler warnings**. Current CI retains **two
+Windows generated-parser integer-to-pointer warnings** and **32 macOS compiler
+warnings** (legacy parser declarations/switches, deprecated formatting, unsigned
+absolute value). The old SDK DLL-linkage warning is absent. Qt Windows deployment
+still reports missing `dxcompiler.dll`/`dxil.dll`; `D3Dcompiler_47.dll` is bundled.
+CI action Node deprecations and configuration/deployment messages are inventoried
+separately from compiler warnings. Nothing was hidden by disabling warning flags.
+Local Qt is 6.11.2; CI uses 6.10.3. Native desktop graphics/scaling acceptance is
+still required on the actual packages.
 
-- Debug focused: **16/16 passed**; complete deterministic Debug suite:
-  **79/79 passed**, including all 27 tolerance scenarios and **5/5 libsmi goldens**,
-  in 1,692.27 seconds. Local timeout scale was 2; normal CI defaults to 1.
-- Release focused: **19/19 passed**, including the five goldens. The affected
-  Release targets built successfully. No complete Release suite is claimed.
-- ASAN strict isolated checks: **11/11 passed** with leak detection enabled.
-  ASAN startup/shutdown and golden workflows: **13/13 passed** with leak
-  detection disabled for the documented parser leaks. The separate full ASAN
-  tolerance run has a start log but no completion JSON/XML and no running
-  validator at recovery time. Its result is **unknown/incomplete**, not passed.
-- Installed and extracted-package startup/restart, bounded shutdown and scripted
-  loopback acceptance passed. Source/build/extracted executable hashes agree:
-  `6b0967fea9b9811f257663e99f52b7853f15aa07d69283b83f58facbf9aca4c6`.
-  All **355 MIB/PIB files** match. Release-tree and archive policy checks passed.
-- Linux Debug/Release/ASAN build logs contain **zero compiler-warning lines**.
-  Existing baseline native Windows/macOS warnings remain separately recorded below.
-- An installed loopback workflow exceeded its initial 120-second deadline under
-  build load; it passed at scale 2 in 137.051 seconds. An unmodified baseline
-  passed the same workflow in 139.177 seconds under the same load. This is
-  recorded as a deadline/load limitation, not a demonstrated timing flake.
-  A partial Debug run and an initial broad Release build were deliberately
-  interrupted; their logs are retained separately from successful final runs.
-- The recovery audit reran `git diff --check`, verified LF endings and local
-  Markdown targets, and compared **422 protected MIB/PIB files** plus four parser/
-  scanner sources against baseline. All match. **1,272 personal settings/MIB
-  files** remain unchanged. The installed executable's `ldd` check was repeated
-  and reports no missing libraries.
+The earlier installed loopback attempt exceeded its initial 120-second deadline
+under build load; it passed at scale 2 in 137.051 seconds, while an unmodified
+baseline took 139.177 seconds under the same load. This remains a deadline/load
+limitation, not a demonstrated timing flake. The completed follow-up had no
+unexpected test failures or timeouts; deliberate negative policy probes are
+retained separately. Empty-profile smoke failure markers are expected by the
+harness, which checks their empty/partial Environment reports independently.
 
-This is a preserved, substantially validated development checkpoint. The full
-ASAN tolerance pass, final document reinstall/repack, current native CI and owner
-acceptance remain open. The installed/archive documents predate this recovery
-report; their binaries and prior validation remain intact. No desktop GUI was
-launched and no real SNMP device was contacted. The recovery task touches 36
-project files including its new handoff; no file-scope guardrail was triggered.
+Published RC2 downloads still lack the current policy's Qt licence texts/NOTICE
+section; macOS RC2 also lacks SPDX inventories. Corrected development archives
+and local notice-only repair candidates exist. No public asset was changed.
+Publishing corrected releases remains an owner decision. This is an engineering
+inventory, not a legal-compliance or naming-clearance determination.
 
-## Platform evidence and remaining limits
-
-Before these local changes, [CI for `67c5ff9f`](https://github.com/Token-Ring-Joe/mib-navigator/actions/runs/46004297946)
-passed on Linux, Windows and macOS on 2026-11-27: **76/76 tests per platform**,
-five libsmi goldens each, Release staging and extracted-archive checks. CI
-excludes launch-smoke. This clears the old timing-race blocker; it is not native
-CI evidence for the uncommitted follow-ups in this report. CI uses Qt 6.10.3;
-the local system uses Qt 6.11.2.
-
-The original CI Linux build had zero compiler warnings. Windows retained pointer
-conversion warnings in generated SPPI grammar actions and an SDK DLL-linkage
-warning; macOS retained legacy parser/deprecation warnings. The generated SPPI
-actions store a 32-bit numeric identifier in a pointer slot, rather than casting
-an allocated pointer down to 32 bits. These casts remain unchanged; generated
-parser/scanner cleanup needs its own compatibility review. Other macOS warnings,
-the SNMP++ unsigned time-window calculation and extreme scope-ID presentation
-remain separate maintenance concerns.
-
-The public RC2 assets were audited separately from the newer CI artifacts.
-All three published archives lack the current policy's Qt LGPL/GPL text files
-and the Qt section of NOTICE.md; macOS also lacks the Qt SPDX inventories.
-Windows/Linux RC2 have six Base/SVG inventories. The downloaded November 27 CI
-archives include the corrected notices/texts and all six inventories. Their
-hashes and file inventories are retained separately. Publishing corrected
-packages is an owner action; no public asset was changed, and this is an
-engineering inventory finding rather than a legal-compliance determination.
-
-Direct policy-branch checks passed for Linux, Windows and Darwin layouts,
-including rejection of a missing platform executable and, where Qt is bundled,
-a missing SVG inventory. These use inert fixtures, not native binaries. The
-first fixture invocation did not propagate its platform override to child
-verifiers; the final checks set the platform in the verifier's own interpreter.
-The macOS negative probe initially needed whitespace normalization for a wrapped
-diagnostic filename; the corrected probe preserves the same missing-file check.
-
-The SDK conversion check follows [Microsoft's native socket API](https://learn.microsoft.com/en-us/windows/win32/api/ws2tcpip/nf-ws2tcpip-inet_pton)
-and [CMake symbol/link checks](https://cmake.org/cmake/help/v3.26/module/CheckCXXSymbolExists.html).
-No Windows/macOS build is performed locally. Broad ASAN invalid-access checks
-disable leak detection because scanner token/range-list leaks remain. Strict
-isolated ownership checks keep leak detection enabled and do not establish a
-leak-free whole application.
-
-Remaining owner work: native packaged desktop behavior (themes, fonts/scaling,
-keyboard, window size, deployment), actual password-prompt UX, specifically
-authorized SNMPv3/notification lab acceptance, naming clearance, and release
-label/commit/push/merge/tag/publication decisions. The selected distribution
-remains unsigned/free and English only. Deferred features are not GA blockers.
-
-## Artifacts
+## Artifacts and owner acceptance
 
 - Debug build: `/home/synoptics/src/snmpb-next/build-linux-debug`
 - ASAN build: `/home/synoptics/src/snmpb-next/build-linux-asan`
-- Release build: `/home/synoptics/src/snmpb-next/build-linux-release`
-- Verified persistent install: `/home/synoptics/mib-navigator-validation/release-readiness-2026-11-28`
-- Verified executable: `/home/synoptics/mib-navigator-validation/release-readiness-2026-11-28/bin/mib-navigator`
-- Evidence: `/home/synoptics/mib-navigator-validation/release-readiness-2026-11-28-evidence`
+- Successful Release build: `/home/synoptics/src/snmpb-next/build-linux-release`
+- Stable install: `/home/synoptics/mib-navigator-validation/readiness-complete-2026-11-28`
+- Executable: `/home/synoptics/mib-navigator-validation/readiness-complete-2026-11-28/bin/mib-navigator`
+- Linux package/extraction and final native packages/evidence:
+  `/home/synoptics/mib-navigator-validation/readiness-completion-2026-11-28-evidence`
+- Refreshed private NAS recovery copy:
+  `/mnt/nas/Work/Private/MIB-Navigator-Recovery/readiness-completion-2026-11-28`
+- Original emergency backup remains intact; see [the recovery record](recovery-checkpoint-2026-11-28.md).
 
-Source baseline hashes and all run logs are retained in the evidence directory.
-The recovery handoff records the verified NAS copies and remaining steps.
-Personal settings and MIB collections are not used as fixtures.
+Automatable readiness work is complete. The build is ready for manual UX
+validation: start the executable, choose a familiar MIB Profile and browse/query
+as usual; check password-protection startup/cancel/unlock on an isolated test
+configuration. Native packaged desktop behavior, separately authorized SNMPv3/
+notification lab acceptance, naming clearance and version/merge/tag/publication
+remain owner work. Unsigned/free distribution and English-only language remain
+the chosen direction. No further autonomous feature work is implied.

@@ -32,6 +32,10 @@ use the source revision and source state in About to distinguish them.
 - Packaging adds Qt/LGPL notices and inventories, a single version-label source and
   stricter release-tree checks, including rejection of a credential vault. Windows
   cache replacement and native policy fixtures are fixed.
+- New Windows packages include the Visual C++ runtime DLLs required by the app
+  and Qt. Package checks reject missing runtime DLLs and missing linked guides;
+  the recovery handoff is now included. Older published RC2 Windows archives may
+  need Microsoft's x64 Visual C++ Redistributable; see the getting-started guide.
 
 ## Changes since 1.0.0-rc1
 

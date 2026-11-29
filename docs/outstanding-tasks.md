@@ -1,5 +1,13 @@
 # Outstanding work after owner approval — 2026-11-07
 
+Autonomous completion **2026-11-29**: Debug **79/79**, full ASAN tolerance
+**27/27 scenarios**, Release focused **8/8**, and native CI for `54c13868`
+**78/78 on each platform** passed. Installed/extracted Linux workflows, current
+native archive inventories, five goldens, source integrity and dependency checks
+passed. Missing linked guides and Windows compiler-runtime packaging were fixed.
+See [current validation and exact artifacts](release-readiness-validation.md).
+Remaining gates are owner desktop/lab acceptance and release decisions.
+
 Recovery audit: [November 28 preservation checkpoint](recovery-checkpoint-2026-11-28.md).
 The owner authorized Git commit/push for preservation; release publication remains separate.
 
@@ -15,8 +23,8 @@ The latest autonomous validation and persistent local artifact are recorded in
 [release-readiness-validation.md](release-readiness-validation.md). Published
 RC2 predates six development commits through `67c5ff9f`; its assets are not the
 current source. That development checkpoint passed three-platform CI on
-2026-11-27. Native CI must be repeated after the current local follow-ups are
-committed/pushed on the owner's instruction. Historical entries below retain
+2026-11-27. Native CI for the completed code follow-up passed at `54c13868`; see the
+current validation report above. Historical entries below retain
 their dated evidence; they do not override this checkpoint.
 
 The owner approved the accumulated work and authorized a local commit on
@@ -50,7 +58,11 @@ does not authorize a commit, push, tag or publication.
    each platform, all five libsmi goldens, staging and extracted-archive checks.
    [Run 46004297946](https://github.com/Token-Ring-Joe/mib-navigator/actions/runs/46004297946).
    This closes the old smoke-harness CI failure. It excludes launch-smoke and
-   predates the local readiness fixes, which require their own native CI run.
+   predates the local readiness fixes. **Completion 2026-11-29:** run
+   [46213654086](https://github.com/Token-Ring-Joe/mib-navigator/actions/runs/46213654086)
+   for `54c13868` passed 78/78 on Linux, Windows and macOS, five goldens per
+   platform and staging/extracted-archive checks. The former native-CI gate is
+   closed for this code checkpoint; desktop/lab and release-owner gates remain.
 2. **Native desktop acceptance.** Check Windows/macOS deployment, themes/Follow
    System, fonts, scaling, keyboard/menu behavior and platform integration on
    the actual packaged builds. Owner approval of the Linux work is recorded;
@@ -67,7 +79,7 @@ does not authorize a commit, push, tag or publication.
    Tagging, publishing and pushes to `origin` or `nas` require owner instruction.
    **Owner decision 2026-11-11: use the free options only.** Ship unsigned builds (no
    paid Windows or Apple signing, so SmartScreen and Gatekeeper warnings stay and are
-   documented), plain archives from CI (zip on Windows and macOS, tar.gz on Linux), free
+   documented), plain archives from CI (zip on Windows, tar.gz on Linux and macOS), free
    hosting through GitHub Releases, and Qt under its free (LGPL) terms with dynamic
    linking and the notices already in NOTICE.md. Revisit signing only if the warnings
    become a real obstacle. Still to do: a release workflow that attaches the archives to
@@ -136,6 +148,11 @@ does not authorize a commit, push, tag or publication.
     printable text. These warnings are retained, not suppressed. Exact final warning and sanitizer
     results are in the maintenance record.
     Broad ASAN still disables leak detection; isolated strict checks retain it.
+    **Current clarification (2026-11-28):** the warning statements above describe
+    the earlier maintenance checkpoint. The latest local Debug/Release/ASAN
+    build logs have zero compiler warnings. Native parser/deprecation warnings
+    are inventoried separately in the current validation report; no warnings
+    were suppressed and no parser/scanner was regenerated.
 13. **Credential protection at rest.** Implemented 2026-11-10 as an opt-in master
     password ([design](credential-protection-design.md)). Default is unchanged
     (secrets in the credential files); Credentials > "Password protection…" turns
@@ -162,10 +179,10 @@ does not authorize a commit, push, tag or publication.
     [USM credential management](usm-credential-management-v2.md).
 15. **Parser shutdown/cancellation.** **Bounded shutdown implemented 2026-11-19 (owner choice,
     item 29): quitting waits at most 5 seconds for a running parse, then exits. True
-    cancellation inside libsmi remains deferred (owner, 2026-11-11, item 26).** Verification is asynchronous, but shutdown
-    may wait for a running uninterruptible parse. Stronger cancellation/bounds
-    require a separate compatibility-conscious design; no parser replacement is
-    implied.
+    cancellation inside libsmi remains deferred (owner, 2026-11-11, item 26).**
+    Verification is asynchronous; an active parse is given the bounded shutdown
+    interval before process exit. Cancellation within a parse still requires a
+    separate compatibility-conscious design; no parser replacement is implied.
 16. **MIB line-ending identity policy.** **Decided 2026-11-11 (item 26): identity stays raw
     SHA-256.** Original question: whether CRLF/LF-only differences
     should count as equivalent providers and how old pins/profiles migrate.

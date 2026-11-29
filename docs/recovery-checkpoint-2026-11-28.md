@@ -33,7 +33,22 @@ records exact branch hashes. Restore into a new directory, never over user work.
 `source-working-tree.tar.gz` into that clone to recover the precommit working
 files, including untracked sources. Preserve the original archives.
 
-## Audit and remaining work
+## Completion update — 2026-11-29
+
+The owner subsequently authorized remaining autonomous work. The completed
+ASAN tolerance pass covers all 27 scenarios, the fresh Debug suite passes 79/79,
+and code checkpoint `54c13868` passes native CI 78/78 on all three platforms.
+Missing guide installation and missing Windows MSVC runtime deployment were
+found and fixed. Fresh installed/extracted Linux workflows, native package
+inventories and `ldd` pass. Final documentation and evidence are refreshed in
+`/mnt/nas/Work/Private/MIB-Navigator-Recovery/readiness-completion-2026-11-28`.
+The latest stable executable is
+`/home/synoptics/mib-navigator-validation/readiness-complete-2026-11-28/bin/mib-navigator`.
+See [the completed validation record](release-readiness-validation.md) for
+warnings, exact paths and remaining owner desktop/lab/release acceptance.
+The original snapshot and receipt described above remain unchanged.
+
+## Audit and remaining work at the original recovery checkpoint
 
 [Release-readiness validation](release-readiness-validation.md) records the
 verified evidence: Debug 79/79, Release focused 19/19, ASAN strict 11/11, ASAN
