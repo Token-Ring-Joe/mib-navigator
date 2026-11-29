@@ -342,11 +342,22 @@ install(TARGETS snmpb
     BUNDLE DESTINATION .
 )
 
+if(APPLE AND TARGET Qt6::QOffscreenIntegrationPlugin)
+    # Include the headless platform before macdeployqt so the extra binary's
+    # framework references are relocated and signed along with the application.
+    install(FILES $<TARGET_FILE:Qt6::QOffscreenIntegrationPlugin>
+        DESTINATION "MIB Navigator.app/Contents/PlugIns/platforms")
+endif()
+
 if(WIN32 OR APPLE)
     set(SNMPB_QT_DEPLOY_OPTIONS)
     if(MSVC)
         # CMake installs the selected toolchain's runtime above the app target.
         list(APPEND SNMPB_QT_DEPLOY_OPTIONS NO_COMPILER_RUNTIME)
+    endif()
+    if(APPLE AND TARGET Qt6::QOffscreenIntegrationPlugin)
+        list(APPEND SNMPB_QT_DEPLOY_OPTIONS DEPLOY_TOOL_OPTIONS
+            "-executable=MIB Navigator.app/Contents/PlugIns/platforms/$<TARGET_FILE_NAME:Qt6::QOffscreenIntegrationPlugin>")
     endif()
     qt_generate_deploy_app_script(
         TARGET snmpb
@@ -1283,6 +1294,18 @@ if(BUILD_TESTING)
     # The script performs two isolated launches, each with its own 45-second
     # timeout. Leave enough outer margin for both launches and CMake setup.
     set_tests_properties(snmpb.launch-smoke PROPERTIES TIMEOUT 120)
+
+    add_test(NAME snmpb.smoke-environment
+        COMMAND ${CMAKE_COMMAND}
+            -DSNMPB_FIXTURE_DIR=${CMAKE_CURRENT_BINARY_DIR}/smoke-environment-fixture
+            -P ${PROJECT_SOURCE_DIR}/cmake/SnmpbSmokeEnvironment_test.cmake)
+    set_tests_properties(snmpb.smoke-environment PROPERTIES TIMEOUT 30)
+
+    add_test(NAME snmpb.package-smoke-policy
+        COMMAND ${CMAKE_COMMAND}
+            -DSNMPB_FIXTURE_DIR=${CMAKE_CURRENT_BINARY_DIR}/package-smoke-policy-fixture
+            -P ${PROJECT_SOURCE_DIR}/cmake/RunSnmpbPackageSmoke_test.cmake)
+    set_tests_properties(snmpb.package-smoke-policy PROPERTIES TIMEOUT 30)
 
     add_test(NAME snmpb.bounded-parser-shutdown
         COMMAND ${CMAKE_COMMAND}

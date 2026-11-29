@@ -46,6 +46,8 @@ jobs:
         run: cpack --config build-ci/CPackConfig.cmake -C Release -B build-ci/packages
       - name: Verify extracted release-candidate archive
         run: cmake -DSNMPB_PACKAGE_DIR="${{ github.workspace }}/build-ci/packages" -DSNMPB_EXTRACT_DIR="${{ github.workspace }}/build-ci/extracted-package" -P cmake/VerifyReleaseArchive.cmake
+      - name: Test extracted package startup and restart
+        run: cmake -DSNMPB_EXTRACT_DIR="${{ github.workspace }}/build-ci/extracted-package" -DSNMPB_SOURCE_DIR="${{ github.workspace }}" -DSNMPB_SMOKE_DIR="${{ github.workspace }}/build-ci/packaged-smoke" -P cmake/RunSnmpbPackageSmoke.cmake
       - name: Read release label
         id: label
         shell: bash

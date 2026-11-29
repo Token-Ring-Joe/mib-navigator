@@ -1,4 +1,5 @@
 include("${CMAKE_CURRENT_LIST_DIR}/SnmpbTestTimeout.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/SnmpbSmokeEnvironment.cmake")
 snmpb_test_timeout(launch_timeout 45)
 snmpb_test_timeout(failure_timeout 15)
 
@@ -9,6 +10,8 @@ if(NOT DEFINED SNMPB_EXECUTABLE OR
    NOT DEFINED SNMPB_SMOKE_DIR)
     message(FATAL_ERROR "SNMPB launch smoke test arguments are incomplete")
 endif()
+
+snmpb_smoke_environment(smoke_environment smoke_path)
 
 file(REMOVE_RECURSE "${SNMPB_SMOKE_DIR}")
 set(settings_dir "${SNMPB_SMOKE_DIR}/snmpb.sourceforge.net")
@@ -55,9 +58,8 @@ endif()
 
 execute_process(
     COMMAND "${CMAKE_COMMAND}" -E env
-        --unset=SMIPATH
-        "QT_QPA_PLATFORM=offscreen"
-        "PATH=${SNMPB_QT_BIN_DIR};$ENV{PATH}"
+        ${smoke_environment}
+        "PATH=${smoke_path}"
         "${SNMPB_EXECUTABLE}"
         --launch-smoke-test "${SNMPB_SMOKE_DIR}"
         --smoke-macros
@@ -81,24 +83,28 @@ endif()
 if(NOT smoke_result EQUAL 0)
     message(FATAL_ERROR "SnmpB launch smoke failed with exit code ${smoke_result}")
 endif()
+snmpb_check_packaged_qt_trace("${smoke_stdout}\n${smoke_stderr}")
 
 execute_process(
     COMMAND "${CMAKE_COMMAND}" -E env
-        --unset=SMIPATH
-        "QT_QPA_PLATFORM=offscreen"
-        "PATH=${SNMPB_QT_BIN_DIR};$ENV{PATH}"
+        ${smoke_environment}
+        "PATH=${smoke_path}"
         "${SNMPB_EXECUTABLE}"
         --launch-smoke-test "${SNMPB_SMOKE_DIR}"
         --smoke-macros
         --smoke-mib "${editor_fixture}"
     WORKING_DIRECTORY "${SNMPB_SMOKE_DIR}"
     RESULT_VARIABLE reload_result
+    OUTPUT_VARIABLE reload_stdout
+    ERROR_VARIABLE reload_stderr
     TIMEOUT ${launch_timeout}
 )
+file(WRITE "${SNMPB_SMOKE_DIR}/restart-process.log" "${reload_stdout}\n${reload_stderr}")
 
 if(NOT reload_result EQUAL 0)
-    message(FATAL_ERROR "SnmpB persistence reload failed with exit code ${reload_result}")
+    message(FATAL_ERROR "SnmpB persistence reload failed with exit code ${reload_result}:\n${reload_stdout}\n${reload_stderr}")
 endif()
+snmpb_check_packaged_qt_trace("${reload_stdout}\n${reload_stderr}")
 
 set(expected_files
     "${SNMPB_SMOKE_DIR}/snmpb.sourceforge.net/SnmpB.ini"
@@ -150,8 +156,8 @@ set(settings_bytes "[network]\nenableipv4=false\nenableipv6=false\n[owner-data]\
 set(smi_bytes "# user parser configuration: preserve this exactly\n")
 file(WRITE "${failed_settings}" "${settings_bytes}")
 file(WRITE "${failed_smi}" "${smi_bytes}")
-execute_process(COMMAND "${CMAKE_COMMAND}" -E env --unset=SMIPATH
-    "QT_QPA_PLATFORM=offscreen" "PATH=${SNMPB_QT_BIN_DIR};$ENV{PATH}"
+execute_process(COMMAND "${CMAKE_COMMAND}" -E env ${smoke_environment}
+    "PATH=${smoke_path}"
     "${SNMPB_EXECUTABLE}" --launch-smoke-test "${failed_root}" --smoke-network
     RESULT_VARIABLE failed_result OUTPUT_VARIABLE failed_stdout ERROR_VARIABLE failed_stderr TIMEOUT ${failure_timeout})
 file(GLOB failed_logs "${failed_root}/state/logs/MIB-Navigator-*.log")

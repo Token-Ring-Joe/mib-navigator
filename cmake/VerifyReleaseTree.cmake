@@ -43,6 +43,7 @@ if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Windows")
         "bin/mibs/SNMPv2-MIB"
         "bin/pibs/COPS-PR-SPPI"
         "plugins/platforms/qwindows.dll"
+        "plugins/platforms/qoffscreen.dll"
         "bin/Qt6Core.dll"
         "bin/Qt6Gui.dll"
         "bin/Qt6Widgets.dll"
@@ -56,6 +57,8 @@ elseif(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
         "MIB Navigator.app/Contents/Resources/pibs/COPS-PR-SPPI"
         "MIB Navigator.app/Contents/Frameworks/QtCore.framework"
         "MIB Navigator.app/Contents/PlugIns/platforms/libqcocoa.dylib"
+        "MIB Navigator.app/Contents/PlugIns/platforms/libqoffscreen.dylib"
+        "MIB Navigator.app/Contents/Resources/qt.conf"
     )
     set(mib_root "MIB Navigator.app/Contents/Resources")
 else()
