@@ -37,7 +37,7 @@ jobs:
       - name: Build
         run: cmake --build build-ci --config Release --parallel 2
       - name: Deterministic tests
-        run: ctest --test-dir build-ci -C Release -E snmpb.launch-smoke --output-on-failure
+        run: ctest --test-dir build-ci -C Release --output-on-failure
       - name: Install staging tree
         run: cmake --install build-ci --config Release --prefix "${{ github.workspace }}/stage"
       - name: Verify staging tree
