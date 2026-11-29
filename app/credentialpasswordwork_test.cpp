@@ -73,6 +73,33 @@ int main(int argc, char **argv)
     app.setQuitOnLastWindowClosed(false);
     QTemporaryDir directory;
 
+    // Completion may notify a caller that closes the owning window. The
+    // prompt must reacquire its guarded widgets after invoking that callback.
+    {
+        QTemporaryDir state; Session first(state.path(), 2000);
+        check(first.protection.enable("completion-password", &first.communities, &first.users), "completion fixture protected");
+        Session locked(state.path(), 2000);
+        QPointer<QWidget> parent = new QWidget;
+        const QByteArray original = bytes(locked.protection.vaultPath());
+        QTimer driver;
+        QObject::connect(&driver, &QTimer::timeout, &app, [&] {
+            auto *prompt = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            auto *field = prompt ? prompt->findChild<QLineEdit *>("CredentialUnlockPassword") : nullptr;
+            if (!field || !field->isEnabled()) return;
+            field->setText("completion-password"); driver.stop();
+            prompt->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
+        }); driver.start(5);
+        PromptToUnlockCredentials(&locked.protection, parent,
+            [&](const QString &password, const CredentialVault::PreparedKey *key) {
+                const bool unlocked = locked.protection.unlockVault(password, key);
+                delete parent;
+                return unlocked;
+            });
+        check(!parent && locked.protection.isUnlocked() && bytes(locked.protection.vaultPath()) == original,
+              "completion-time parent destruction is safe and preserves committed state");
+    }
+    if (argc == 2 && QByteArray(argv[1]) == "--completion-lifetime-only") return failures ? 1 : 0;
+
     // Independent Python hashlib/cryptography reference vector in the original
     // MIBNAV-VAULT-1 format, including binary secret bytes.
     const QByteArray legacy = R"({"format":"MIBNAV-VAULT-1","kdf":"pbkdf2-hmac-sha256","cipher":"aes-256-cbc+hmac-sha256","iterations":2000,"salt":"AAECAwQFBgcICQoLDA0ODw==","iv":"EBESExQVFhcYGRobHB0eHw==","data":"DOS6iYWXfuf03fYdtehRoAaWEqIrr+Ashv/AC4cVFeQyzAUYiu9i0BpPe+mJdxi/sdge4RMoVp3YMZA2sFi6RJE5SMztj65qNfkGGtyvJNeIhu9jD9mVEhnNGJMXHx8V","mac":"9dV9fXTU5DCT3hYxxk9eoYcnEmyErTCJ7Ta4r6IRCmU="})";

@@ -50,7 +50,10 @@ key; saving refuses to overwrite a vault changed externally since unlock.
 wrong-password retry and service reload, Cancel and parent destruction, the
 accepted 50,000,000-round cancellation case, actual Turn on/Change password
 dialogs, long UTF-8 pipe input, stale results and an independent old-format
-reference vector. Application startup/restart tests also exercise the packaged
+reference vector. Completion callbacks may close their owner; the prompt checks
+its guarded lifetime again before touching widgets. A dedicated sanitizer
+regression covers destruction from inside successful unlock completion.
+Application startup/restart tests also exercise the packaged
 executable's helper mode, including Windows GUI-subsystem builds.
 
 ## Wired in (2026-11-10)

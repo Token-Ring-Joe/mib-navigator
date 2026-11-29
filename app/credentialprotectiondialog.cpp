@@ -100,6 +100,7 @@ bool PromptToUnlockCredentials(CredentialProtection *protection, QWidget *parent
                 const bool success = error.isEmpty() && (attempt ? attempt(entered, &prepared)
                                                                  : guard->unlockVault(entered, &prepared));
                 prepared.keys.fill('\0');
+                if (!dialog || !guard) return; // completion callbacks may close their owner
                 if (success) { password->clear(); dialog->accept(); return; }
                 hint->setText(error.isEmpty() ? guard->error() : error);
                 bar->hide(); password->setEnabled(true); password->selectAll(); password->setFocus();
