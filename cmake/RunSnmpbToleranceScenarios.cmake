@@ -5,10 +5,12 @@
 # writes to launch-smoke.log. Nothing here touches the user's real settings or MIB folders.
 #
 # Optional: SNMPB_TOLERANCE_ONLY selects one named scenario for a focused run.
+# SNMPB_TEST_TIMEOUT_SCALE multiplies process deadlines for sanitizer runs (default 1).
 # Required: SNMPB_EXECUTABLE SNMPB_QT_BIN_DIR SNMPB_SOURCE_DIR SNMPB_TOLERANCE_DIR
 
 # Script mode starts with old policies; IN_LIST and the list() operations below need newer ones.
 cmake_minimum_required(VERSION 3.20)
+include("${CMAKE_CURRENT_LIST_DIR}/SnmpbTestTimeout.cmake")
 
 foreach(required SNMPB_EXECUTABLE SNMPB_QT_BIN_DIR SNMPB_SOURCE_DIR SNMPB_TOLERANCE_DIR)
     if(NOT DEFINED ${required})
@@ -316,6 +318,7 @@ function(run_scenario name)
         # at the same time.
         string(RANDOM LENGTH 4 ALPHABET 123456789 port_seed)
         math(EXPR live_port "20000 + ${port_seed} % 20000")
+        snmpb_test_timeout(live_timeout 120)
         execute_process(
             COMMAND "${SNMPB_PYTHON}" -I "${SNMPB_SOURCE_DIR}/tools/loopback_snmp_agent.py"
                 ${live_port} smokero "${dir}/agent.log" 0 60
@@ -325,9 +328,10 @@ function(run_scenario name)
             WORKING_DIRECTORY "${dir}"
             RESULT_VARIABLE exit_codes
             OUTPUT_VARIABLE out ERROR_VARIABLE err
-            TIMEOUT 120)
+            TIMEOUT ${live_timeout})
         list(GET exit_codes -1 exit_code)
     else()
+        snmpb_test_timeout(scenario_timeout ${scenario_timeout})
         execute_process(
             COMMAND ${app_command}
             WORKING_DIRECTORY "${dir}"

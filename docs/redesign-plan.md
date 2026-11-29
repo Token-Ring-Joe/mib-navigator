@@ -5,7 +5,26 @@ product direction and build order. Where older design documents in `docs/`
 disagree with it, this document wins. Standing engineering rules remain in
 `AGENTS.md`.
 
-## Current checkpoint — 2026-11-08
+## Current checkpoint — 2026-11-28
+
+Phase 4 / step 20 release readiness is active. Query Macros milestones 1–4 are
+implemented, including table groups and retirement of Multiple Varbinds. Log is
+a fourth top-level workspace; the bottom panel contains Output and MIB-only
+Problems. The optional credential vault, Environment disk cache, Device engine
+IDs and bounded parser shutdown are implemented. Watch-all/table expansion and
+the optional implementation check remain deferred.
+
+The published RC2 is at `c942152e`; it predates the disk cache, Log workspace,
+later packaging changes and the recovery checkpoint `67c5ff9f`. That checkpoint
+passed all three platform CI jobs on 2026-11-27 (76/76 tests and five goldens per
+platform; CI excludes launch-smoke). The local release-readiness work and any
+changes since that run are recorded in [the current validation report](release-readiness-validation.md).
+Native desktop/lab acceptance, naming clearance and authorized release actions
+remain outstanding. The historical checkpoints below preserve earlier evidence;
+their temporary install paths and superseded milestone statements are not
+current status.
+
+## Earlier finishing checkpoint — 2026-11-08
 
 Phase 4 is active. The main visual refresh, Menus/Settings/Help, Library/Profiles
 cleanup and dialog consistency are implemented. The 2026-11-07 finishing pass
@@ -50,10 +69,9 @@ matter to a profile that cannot choose between copies.
 
 [Query Macros v1](query-macros-v1-design.md) now has a concrete scope, architecture,
 four-milestone sequence and effort estimate agreed by the owner on 2026-11-07.
-Milestone 1 is implemented and validated. The owner authorized milestone 2
-on 2026-11-08: captured scalar/exact runs, grouped Results, Stop and request
-logging. See [the milestone 2 checkpoint](query-macros-milestone-2.md). Table
-retrieval and legacy-dialog retirement remain milestones 3 and 4. Watch-all/table
+All four milestones are implemented: offline editing, captured scalar/exact
+runs, grouped Results, Stop and request logging, table retrieval, and legacy-dialog
+retirement. See [milestone 4](query-macros-milestone-4.md). Watch-all/table
 expansion remains a separate deferred discussion.
 The owner approved the accumulated work and authorized its commit on 2026-11-07.
 Cross-platform release validation and any remaining native/lab acceptance are
@@ -243,20 +261,21 @@ compact-density preference is introduced.
 
 ## Query Macros priority and milestone boundary
 
-Query Macros is the current authorized feature (original owner priority, 2026-11-04),
+Query Macros v1 is implemented (original owner priority, 2026-11-04),
 near the top of `todo.txt`. Named persistent collections describe what to read;
 the connection bar supplies Target, Credential and MIB Profile when run.
 Bulk-style grouped results, scalar .0 resolution and table instance choices
 (all, choose at run time, fixed) are the intended direction. Unrelated indexes
 remain separate and unknown numeric OIDs need explicit instances. Query Macros
-is read-focused; it replaces the current temporary multiple-varbind workflow.
+is read-focused; it replaces the retired temporary multiple-varbind workflow.
 The menu/Help/Preferences work and design/estimate review preceded authorization.
 The [agreed design](query-macros-v1-design.md) separates four working milestones.
-Milestone 1 is implemented. The owner authorized milestone 2 on 2026-11-08:
-captured scalar/exact-instance runs, grouped Results, Stop and request logging.
-Milestone 3 (table groups: all, fixed and choose-when-run instances) was
-implemented on 2026-11-10; see [milestone 3](query-macros-milestone-3.md).
-Legacy-dialog retirement remains milestone 4. Existing single-object SET remains.
+Milestones 1–4 are implemented: definition editing; captured scalar/exact runs,
+grouped Results, Stop and request logging; table groups with all, fixed or
+choose-when-run instances; and legacy-dialog retirement. See
+[milestone 3](query-macros-milestone-3.md) and [milestone 4](query-macros-milestone-4.md).
+Existing single-object SET remains. Further feature expansion is outside the
+current release-readiness work.
 
 ## Build order
 

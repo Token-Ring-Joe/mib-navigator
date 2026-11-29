@@ -1,6 +1,6 @@
 # Manual real-device acceptance checklist
 
-Current redesign: 2026-11-07. Perform only the applicable checks on devices
+Current checklist: 2026-11-28. Perform only the applicable checks on devices
 explicitly authorized for this acceptance session. This checklist grants no
 network authorization. Record build identity from About, OS, device/firmware,
 Target, credential display name and MIB Profile; never record credential secrets.
@@ -16,10 +16,14 @@ Use a deliberately safe writable object for any specifically authorized SET test
 - [ ] Query Table > Select Instance retrieves exactly that row; Cancel preserves
       previous results and does not start retrieval.
 - [ ] Applicable SNMPv3 security levels work; rejected credentials receive a clear
-      explanation. Current requests use the default empty SNMPv3 context.
+      explanation. Verify the global SNMPv3 context preference, including a
+      nonempty context only where the authorized device supports it.
 - [ ] A separately authorized safe single-object SET succeeds and reread confirms it.
 - [ ] Results, Output and Log agree on completion/failure. CSV includes the
       expected rows, columns and missing cells.
+- [ ] Run a saved Query Macro with scalars/exact instances and table groups;
+      grouped results and Stop work. Changing the connection bar does not
+      retarget an existing run.
 
 ## Watch and profile detection
 
@@ -27,7 +31,9 @@ Use a deliberately safe writable object for any specifically authorized SET test
 - [ ] Change the connection bar; the original Watch row keeps its captured Target
       and Credential reference. Pause, Resume and Remove work.
 - [ ] Counter wrap/restart does not create a false rate spike, if a controlled
-      fixture is available. Watches are not restored after application restart.
+      fixture is available. Restart restores saved Watch definitions paused,
+      with their captured target/port/credential/context and interval; explicit
+      Resume starts fresh samples without restoring old rates.
 - [ ] Click Detect only against the authorized Target; the proposed Profile is
       appropriate. A timeout/no match leaves the selection unchanged.
 
@@ -39,6 +45,8 @@ Use a deliberately safe writable object for any specifically authorized SET test
       application remains responsive. Problems are visible only inside MIBs.
 - [ ] Receive authorized v1/v2c/v3 notifications where a sender is available.
       Raw/interpreted values, warnings and Copy source IP are correct.
+- [ ] With same-username SNMPv3 credentials, an explicit Device engine ID
+      selects the intended sender's credential from its first notification.
 - [ ] Changing the active MIB Profile reinterprets retained trap history without
       changing the selected record. Clear History and the history bound work.
 
@@ -49,8 +57,12 @@ Use a deliberately safe writable object for any specifically authorized SET test
 - [ ] Restart restores window position, Query pane sizes, Inspector visibility and
       Operations panel state. A changed monitor layout leaves the window accessible.
 - [ ] Close during an operation/verification and restart normally. Parser shutdown
-      may wait for a running parse. The trap listener can bind again.
+      waits at most five seconds for parsing, then exits if needed. The trap
+      listener can bind again.
+- [ ] On an isolated test configuration, enable password protection, restart,
+      try cancel-and-unlock and a wrong password, then confirm the saved
+      credentials remain usable. Never record the master password or secrets.
 - [ ] User configuration/credentials stay outside the install tree.
 
 Graphs, Discovery and saved-device management are retired and are not acceptance
-workflows. Query Macros and Watch-all/table expansion are not implemented.
+workflows. Query Macros v1 is implemented; Watch-all/table expansion is deferred.

@@ -26,6 +26,10 @@ set(required_files
     "maintenance-five-validation.md"
     "query-macros-milestone-1.md"
     "query-macros-milestone-2.md"
+    "query-macros-milestone-3.md"
+    "query-macros-milestone-4.md"
+    "credential-protection-design.md"
+    "release-readiness-validation.md"
     "manual-real-device-acceptance.md"
     "third-party-dependencies.md"
     "NOTICE.md"
@@ -65,10 +69,12 @@ endif()
 # The archives that bundle Qt (Windows, macOS) must also carry Qt's own licence inventories.
 # (SNMPB_REQUIRE_QT_INVENTORIES forces the rule on any host; the policy test uses it.)
 if(SNMPB_REQUIRE_QT_INVENTORIES OR CMAKE_HOST_SYSTEM_NAME STREQUAL "Windows" OR CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
-    file(GLOB qt_inventories "${root}/share/snmpb/licenses/Qt/qtbase-*.spdx")
-    if(NOT qt_inventories)
-        message(FATAL_ERROR "A Qt-bundling release must include the Qt licence inventories (share/snmpb/licenses/Qt/qtbase-*.spdx)")
-    endif()
+    foreach(qt_module IN ITEMS qtbase qtsvg)
+        file(GLOB qt_inventories "${root}/share/snmpb/licenses/Qt/${qt_module}-*.spdx")
+        if(NOT qt_inventories)
+            message(FATAL_ERROR "A Qt-bundling release must include the Qt licence inventories for ${qt_module} (share/snmpb/licenses/Qt/${qt_module}-*.spdx)")
+        endif()
+    endforeach()
 endif()
 
 foreach(relative_path IN LISTS required_files)
@@ -81,7 +87,7 @@ file(GLOB_RECURSE packaged_entries RELATIVE "${root}" "${root}/*")
 set(private_names
     agents.conf device-tree.conf profile-metadata.conf graphs.conf
     credential-identities.conf credential-identities.conf.v2.json community-credentials.conf
-    credential-bindings.conf usm_users.conf log.conf SnmpB.ini
+    credential-bindings.conf credentials.vault usm_users.conf log.conf SnmpB.ini
     boot_counter.conf smi.conf watches-v1.json watches-v1.json.lock
     query-macros-v1.json query-macros-v1.json.lock
     profiles-v1.json profile-folders-v1.json dependency-index-v1.json

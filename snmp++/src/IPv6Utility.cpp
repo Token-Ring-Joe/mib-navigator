@@ -58,7 +58,8 @@
 #include "snmp_pp/IPv6Utility.h"
 
 //FIXME #if defined(_MSC_VER) && defined(SNMP_PP_IPv6)
-#if defined(WIN32) && defined(SNMP_PP_IPv6)
+#if defined(WIN32) && defined(SNMP_PP_IPv6) && \
+    (!defined(HAVE_INET_NTOP) || !defined(HAVE_INET_PTON))
 
 #define NS_INT16SZ      2
 #define NS_INADDRSZ     4

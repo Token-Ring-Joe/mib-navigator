@@ -1,6 +1,6 @@
 # Credential storage security notes
 
-Current architecture: 2026-11-07. See [settings-schema.md](settings-schema.md)
+Current architecture: 2026-11-28. See [settings-schema.md](settings-schema.md)
 and source-tree `docs/redesign-plan.md` for current state ownership.
 
 Target, Credential and MIB Profile are independent controls. Credentials are
@@ -11,13 +11,29 @@ Agent Profile/device manager or portable device-profile export. Historical
 ## Storage at rest
 
 Preferences retain the historical `snmpb.sourceforge.net/SnmpB` INI identity.
-Reusable communities are stored in `community-credentials.conf` in a
+With password protection off (the default), reusable communities are stored in `community-credentials.conf` in a
 plaintext-equivalent form. Canonical SNMPv3 records are stored atomically in
 `credential-identities.conf.v2.json`; authentication/privacy secret bytes are
 Base64 encoded, **not encrypted**. This canonical store supports independent
 credential IDs and several variants of the same wire username. Historical
 `usm_users.conf` uses reversible encoding and remains migration input; it is
 not the authoritative modern credential editor store.
+
+**Settings > Credentials > Password protection…** enables an optional master
+password. Secrets move to `credentials.vault`; the community and SNMPv3 record
+files retain IDs/names/protocols and a protected marker with blank secret fields.
+The vault uses PBKDF2-HMAC-SHA256 (600,000 rounds), AES-256-CBC with a random IV,
+and an HMAC checked before decryption. The master password is never stored.
+A wrong password or damaged vault refuses access. Cancelling startup unlock
+keeps credentials locked; they can be unlocked later from Credentials.
+
+Enabling/disabling protection writes the replacement stores before removing the
+previous secret store and attempts rollback on failure. A partial failure keeps
+the vault when it may contain the only copy. Losing the master password means
+re-entering secrets; non-secret credential identities are preserved. Old plaintext
+may remain in free disk space or backups. Historical `usm_users.conf` is left
+untouched and is not imported while protection is enabled. See the development
+[protection design](credential-protection-design.md) for the storage workflow.
 
 Canonical SNMPv3 files use owner read/write permissions. File permissions do not
 provide encryption or protection from another process running as the same user.

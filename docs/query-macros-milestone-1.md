@@ -32,7 +32,7 @@ retrieval and old Multiple Varbinds retirement belong to later milestones.
 
 ## Milestone ownership and intended workflows
 
-The agreed [design](query-macros-v1-design.md) governs this implementation.
+The agreed [design](https://github.com/Token-Ring-Joe/mib-navigator/blob/67c5ff9f6aeae95423e0cb7323cf83d732a2c81a/docs/query-macros-v1-design.md) governs this implementation.
 A non-widget service owns ordered definitions. Widgets edit copies and submit
 validated values; neither legacy Varbinds nor the active MIB Profile owns macros.
 Persist only stable IDs, names, numeric object/instance identities, optional labels,

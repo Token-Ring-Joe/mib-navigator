@@ -59,6 +59,21 @@ target_link_libraries(snmpb_snmp_pp
 )
 
 if(WIN32)
+    # Prefer SDK socket conversions when available. Redeclaring an imported
+    # inet_pton as our own function causes inconsistent DLL linkage on MSVC.
+    include(CheckCXXSymbolExists)
+    include(CMakePushCheckState)
+    cmake_push_check_state(RESET)
+    set(CMAKE_REQUIRED_LIBRARIES ws2_32)
+    check_cxx_symbol_exists(inet_pton "winsock2.h;ws2tcpip.h" SNMPB_HAVE_INET_PTON)
+    check_cxx_symbol_exists(inet_ntop "winsock2.h;ws2tcpip.h" SNMPB_HAVE_INET_NTOP)
+    cmake_pop_check_state()
+    if(SNMPB_HAVE_INET_PTON)
+        target_compile_definitions(snmpb_snmp_pp PUBLIC HAVE_INET_PTON=1)
+    endif()
+    if(SNMPB_HAVE_INET_NTOP)
+        target_compile_definitions(snmpb_snmp_pp PUBLIC HAVE_INET_NTOP=1)
+    endif()
     target_compile_definitions(snmpb_snmp_pp
         PRIVATE
             WIN32

@@ -1,6 +1,6 @@
 # MIB Navigator settings and state ownership
 
-Reviewed against the current implementation on 2026-11-07. Preferences retain
+Reviewed against the current implementation on 2026-11-28. Preferences retain
 user-scope INI `QSettings`, organization domain `snmpb.sourceforge.net` and
 application name `SnmpB`. Do not rename this identity as a branding change.
 Platform locations come from Qt, not hard-coded home/AppData paths.
@@ -33,7 +33,7 @@ Platform locations come from Qt, not hard-coded home/AppData paths.
 | `workbench/tree-splitter` | initial pane sizes | Query horizontal splitter bytes; invalid/stale orientation cannot replace the layout |
 | `workbench/panel-visible` | `false` | Shared Operations panel expansion |
 | `workbench/panel-height` | `300` | Expanded panel height, bounded on restoration |
-| `workbench/panel-tab` | `output` | Shared Output/Log selection, stored by stable ID |
+| `workbench/panel-tab` | `output` | Operations Output selection; legacy `log` falls back to Output because Log is now a workspace |
 | `workbench/mib-panel-tab` | shared/legacy selection | Independent MIBs panel selection; Problems waits for the initial report |
 
 Preferences stages edits until OK. A currently running operation keeps the
@@ -74,14 +74,17 @@ from physical folders rather than persisted as another editable membership list.
 Indexes, caches and catalogs belong in application data storage, outside the
 collection. See `mib-architecture.md` for the detailed ownership model.
 
-The settings directory owns `smi.conf`, `boot_counter.conf`, `log.conf`,
+The settings directory owns `smi.conf`, `boot_counter.conf`, `log.conf`, `credentials.vault` (when protection is enabled),
 `usm_users.conf`, `credential-identities.conf`, `credential-identities.conf.v2.json`
 and `community-credentials.conf`, with their existing independent schemas. The
 `.v2.json` file is the canonical SNMPv3 record store; historical `usm_users.conf`
 is migration input, not modern credential-editor authority. `smi.conf` is generated from collection
 paths. Retired `agents.conf`, `device-tree.conf`, `profile-metadata.conf`,
 `credential-bindings.conf` and `graphs.conf` may still exist and are not deleted.
-No mutable configuration belongs in an install tree. Query Macros definitions use
+The optional vault holds secrets while protected credential files keep non-secret
+metadata; see [security.md](security.md). SNMPv3 records can include an optional
+canonical hexadecimal `engineId` for notifications from one device. No saved-device
+subsystem is created. No mutable configuration belongs in an install tree. Query Macros definitions use
 their own file, described below.
 
 

@@ -64,7 +64,7 @@ transport call; macro conflict recovery has no merge/save-as workflow. Existing
 parser leaks/vendor warnings and native Windows/macOS CI gates remain.
 
 The owner's separate ATM-TC-MIB question exposed the Library's uninformative
-global Conflict label. It is recorded in [outstanding tasks](outstanding-tasks.md)
+global Conflict label. It is recorded in [outstanding tasks](https://github.com/Token-Ring-Joe/mib-navigator/blob/67c5ff9f6aeae95423e0cb7323cf83d732a2c81a/docs/outstanding-tasks.md)
 and is not a MIB-file repair or part of this execution milestone. Both user MIBs
 were inspected read-only and left untouched.
 

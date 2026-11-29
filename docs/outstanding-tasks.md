@@ -1,12 +1,23 @@
 # Outstanding work after owner approval — 2026-11-07
 
-**Status as of 2026-11-15 (documentation reconciliation).** `v1.0.0-rc.1` and
+Recovery audit: [November 28 preservation checkpoint](recovery-checkpoint-2026-11-28.md).
+The owner authorized Git commit/push for preservation; release publication remains separate.
+
+**Status as of 2026-11-28.** `v1.0.0-rc.1` and
 `v1.0.0-rc.2` are published; Query Macros milestones 1–4 are implemented and
 committed; the remaining work is GA readiness, not new features. The entries below
 keep their original numbering. Where a later owner ruling or commit changed an
-entry, the entry says so; items 26–28 hold the latest rulings and findings. The
+entry, the entry says so; items 26–30 hold the later rulings and findings. The
 sections "Release work still outstanding" and "Maintenance and known limitations"
 list what still blocks or follows GA; everything else is done or deferred.
+
+The latest autonomous validation and persistent local artifact are recorded in
+[release-readiness-validation.md](release-readiness-validation.md). Published
+RC2 predates six development commits through `67c5ff9f`; its assets are not the
+current source. That development checkpoint passed three-platform CI on
+2026-11-27. Native CI must be repeated after the current local follow-ups are
+committed/pushed on the owner's instruction. Historical entries below retain
+their dated evidence; they do not override this checkpoint.
 
 The owner approved the accumulated work and authorized a local commit on
 2026-11-07. This closes the finishing pass's owner-approval checkpoint; it does
@@ -35,6 +46,11 @@ does not authorize a commit, push, tag or publication.
    The newest run for `9166449` passed on `main` and failed on `modernize/qt6-cmake` in
    `snmpb.tolerance-scenarios` on Linux; the cause was a smoke-harness defect, fixed (item
    28). A green run of the fixed source on all three platforms is still needed before GA.
+   **Update 2026-11-28:** the November 27 run for `67c5ff9f` passed **76/76** on
+   each platform, all five libsmi goldens, staging and extracted-archive checks.
+   [Run 46004297946](https://github.com/Token-Ring-Joe/mib-navigator/actions/runs/46004297946).
+   This closes the old smoke-harness CI failure. It excludes launch-smoke and
+   predates the local readiness fixes, which require their own native CI run.
 2. **Native desktop acceptance.** Check Windows/macOS deployment, themes/Follow
    System, fonts, scaling, keyboard/menu behavior and platform integration on
    the actual packaged builds. Owner approval of the Linux work is recorded;
@@ -61,24 +77,22 @@ does not authorize a commit, push, tag or publication.
    (`cmake/ReleaseLabel.cmake`), the Qt/LGPL notices and the stable release notes are done
    (items 26–27). What remains is the owner's naming/trademark decision and, for GA, the
    label change, tag and Release, which need owner instruction.
+   **Published-artifact audit 2026-11-28:** all three current RC2 downloads lack
+   the Qt LGPL/GPL text files required by the current package policy and have no
+   Qt section in NOTICE.md; the macOS RC2 also lacks Qt SPDX inventories. The
+   newer November 27 CI archives contain those materials. Prepare the next
+   native packages from the tested source and prioritize an owner-authorized
+   corrected release. This audit does not change the existing public assets or
+   make a legal-compliance determination. Exact archive hashes and inventories
+   are in [the current validation evidence](release-readiness-validation.md).
 
 ## Planned features and refinements
 
-5. **Query Macros v1 — milestone 2 authorized 2026-11-08.** Definitions,
-   storage and offline editing are done ([milestone 1](query-macros-milestone-1.md)).
-   Captured scalar/exact runs, grouped Results, Stop and logging are the active
-   workstream ([milestone 2](query-macros-milestone-2.md)). Table retrieval is
-   implemented ([milestone 3](query-macros-milestone-3.md)); legacy dialog
-   retirement was milestone 4 (done, below). **All four milestones are implemented and shipped
-   in `v1.0.0-rc.1`; this item is closed.** The four working
-   milestones are definition model/repository/editor; captured scalar/exact
-   runs and grouped Results; table groups with all/prompt/fixed instances; then
-   regressions, old Multiple Varbinds retirement and release validation.
-   Estimate: **6–10 focused development days**, plus owner review/platform CI.
-   **Update 2026-11-11:** milestone 3 accepted by the owner ("It works"); milestone 4
-   implemented the same day: the Multiple Varbinds dialog, its SNMP menu and Ctrl+M are
-   retired ([milestone 4](query-macros-milestone-4.md)). Awaiting owner review.
-   See [the agreed design](query-macros-v1-design.md). Single-object SET stays.
+5. **Query Macros v1 — closed.** All four milestones are implemented and shipped
+   in `v1.0.0-rc.1`: offline definitions/editor; captured scalar/exact runs,
+   grouped Results, Stop and logging; table groups with all/prompt/fixed rows;
+   and legacy-dialog retirement. See [milestone 4](query-macros-milestone-4.md).
+   Single-object SET stays. Watch expansion remains a separate deferred design.
 6. **Global SNMPv3 context name — implemented 2026-11-07.** Preferences,
    persistence and captured UTF-8 request semantics are present. Per-query context
    is only a later possibility; see [follow-up validation](autonomous-five-validation.md).
@@ -386,6 +400,18 @@ does not authorize a commit, push, tag or publication.
       machine and would need raising to make that run routine. Strict leak detection still
       fails the five smilint goldens (they leak scanner strings, 631 bytes for IF-MIB now,
       1,173 before), as before.
+
+30. **Autonomous release-readiness follow-up, 2026-11-28.** Re-establish local
+    Debug/Release/ASAN validation after the VM move, audit platform warnings,
+    reconcile current documentation and prepare a persistent manual install.
+    The pointer formatter now uses a pointer-width integer, Windows native
+    socket conversion availability is detected rather than conflicting with
+    SDK imports, and exact-file dependency explanations cover the omitted enum.
+    `SNMPB_TEST_TIMEOUT_SCALE` consistently scales outer workflow deadlines for
+    slower sanitizer runs without changing assertions or network retry settings.
+    Generated parser/scanner sources and all MIB bytes remain unchanged. See
+    [the validation report](release-readiness-validation.md) for final evidence,
+    retained warnings/leaks and the remaining manual/native acceptance gates.
 
 ## Optional or conditional decisions, not scheduled commitments
 

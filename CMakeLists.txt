@@ -27,6 +27,8 @@ add_custom_target(snmpb_build_identity
 )
 
 include(CTest)
+set(SNMPB_TEST_TIMEOUT_SCALE 1 CACHE STRING "Multiplier for deterministic workflow deadlines (e.g. 3 for ASAN)")
+include(cmake/SnmpbTestTimeout.cmake)
 if(BUILD_TESTING)
     add_test(NAME snmpb.release-tree-policy
         COMMAND ${CMAKE_COMMAND}
@@ -93,6 +95,10 @@ install(FILES
     docs/maintenance-five-validation.md
     docs/query-macros-milestone-1.md
     docs/query-macros-milestone-2.md
+    docs/query-macros-milestone-3.md
+    docs/query-macros-milestone-4.md
+    docs/credential-protection-design.md
+    docs/release-readiness-validation.md
     docs/manual-real-device-acceptance.md
     docs/third-party-dependencies.md
     docs/mib-library-v1.md

@@ -1,15 +1,13 @@
 == MIB Navigator: current and deferred work ==
-- Query Macros (owner decision, 2026-11-04): milestone 2 authorized 2026-11-08.
-  Replace the temporary multiple-varbind workflow with named, saved read-only
-  query collections (for example MIB-II Essentials and Critical Drops), using
-  the current Target, Credential and MIB Profile when run. Show grouped/grid
-  results. Scalars resolve to .0; table groups offer all instances, a run-time
-  selection or fixed instances. Group unrelated table indexes separately;
-  unknown numeric OIDs require explicit instances. Use the agreed v1 design
-  and estimate below. No SET workflow in Query Macros. Milestone 1 implements offline definitions
-  and editing after the maintenance review. Milestone 2 adds scalar/exact execution; table retrieval and replacement remain later work.
-  Concrete v1 design, four tested milestones and 6–10 focused development-day
-  estimate: docs/query-macros-v1-design.md (agreed by the owner 2026-11-07; first milestone now authorized).
+- Release readiness is the current work (2026-11-28). See
+  docs/release-readiness-validation.md and docs/outstanding-tasks.md for current
+  validation, remaining desktop/lab acceptance and release-owner decisions.
+
+- Query Macros v1: all four milestones implemented and shipped in rc1.
+  Saved read-only scalar, exact-instance and table queries capture Target,
+  Credential and MIB Profile and show grouped results. Tables support all,
+  fixed and choose-when-run instances. Multiple Varbinds is retired; single-object
+  SET remains. See docs/query-macros-milestone-4.md.
 
 - Credentials Name/Version columns: completed in the accepted visual refresh
   (2026-11-04). No longer deferred.
@@ -64,4 +62,4 @@ precedence; retired Graphs/Discovery/saved-device items are not future work.
 - Feature: add packet/session sniffing tab
 - Feature: Add table mirror view
 - Feature: Add send trap/inform tool
-- Feature: Add load/save in multiple varbinds window (superseded by deferred Query Macros above)
+- Feature: Add load/save in multiple varbinds window (superseded by implemented Query Macros)

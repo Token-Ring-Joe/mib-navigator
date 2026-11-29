@@ -3,9 +3,9 @@
 Owner direction (2026-11-10): prefer a **master password** over an OS keychain
 dependency. Outstanding task 13.
 
-## Done: the vault (no behavior change yet)
+## Encrypted vault
 
-`CredentialVault` ([credentialvault.h](../app/credentialvault.h)) stores a flat map of
+`CredentialVault` ([credentialvault.h](https://github.com/Token-Ring-Joe/mib-navigator/blob/67c5ff9f6aeae95423e0cb7323cf83d732a2c81a/app/credentialvault.h)) stores a flat map of
 `<credentialId>/<field>` to secret bytes in one file.
 
 - PBKDF2-HMAC-SHA256 (600,000 rounds, random 16-byte salt) from the master password.
@@ -27,7 +27,7 @@ re-entered and every credential ID is preserved.
 Owner decision: the default stays as before (secrets in the credential files); the master
 password is an optional setting. No OS keychain or third-party manager backend is built.
 
-- `CredentialSecretStore` ([credentialsecretstore.h](../app/credentialsecretstore.h)) is the
+- `CredentialSecretStore` ([credentialsecretstore.h](https://github.com/Token-Ring-Joe/mib-navigator/blob/67c5ff9f6aeae95423e0cb7323cf83d732a2c81a/app/credentialsecretstore.h)) is the
   interface the repositories use; `CredentialVault` implements it. A later keychain or
   password-manager backend only has to implement it.
 - Keys are `community/<id>/read|write` and `usm/<id>/auth|priv`. Each repository replaces only
@@ -36,7 +36,7 @@ password is an optional setting. No OS keychain or third-party manager backend i
   secret fields and a `protected` marker. If the file write fails, the vault contents are put
   back. A protected file read while the store is locked, or whose secrets are missing, is an
   error, never a blank credential. A locked store refuses saves.
-- `CredentialProtection` ([credentialprotection.h](../app/credentialprotection.h)) turns
+- `CredentialProtection` ([credentialprotection.h](https://github.com/Token-Ring-Joe/mib-navigator/blob/67c5ff9f6aeae95423e0cb7323cf83d732a2c81a/app/credentialprotection.h)) turns
   protection on, off, changes the password and unlocks. Turning on creates the vault, rewrites
   both files without secrets, and on failure restores the plain files and removes the new
   vault, or keeps the vault if the plain files cannot be restored (it may hold the only copy).

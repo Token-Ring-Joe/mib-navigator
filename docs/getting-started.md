@@ -31,7 +31,7 @@ Arrange it like this:
 
 ```text
 MIBs/
-    Standards/            IETF, IANA, IEEE ...   (shared by every profile)
+    Standards/            IETF, IANA, IEEE ...   (shared standards)
     Unassigned/                                  (kept, but belongs to no product)
     <Vendor>/
         <Product>/        every folder here becomes an Automatic profile
@@ -41,7 +41,8 @@ For example, copy an Extreme Networks download into `MIBs/Extreme Networks/Fabri
 and an **Extreme Networks / Fabric Engine** profile appears. You do not create it.
 Vendor and product names are not built in: any `Vendor/Product` folder works.
 
-Your files are never modified. The index and caches live in the application data
+Library discovery and refresh never edit your MIB files. The Editor saves source
+only when you request it. The index and caches live in the application data
 folder, not in your MIB folder.
 
 Some vendors ship helper files with MIB extensions (`.my`, `.mib`) that are not MIBs
@@ -78,6 +79,9 @@ reused for any target.
 
 To keep secrets encrypted on disk, use **Password protection** in the same window.
 It is off by default.
+For SNMPv3 notifications from one particular device, the optional **Device engine
+ID** field distinguishes its credential when several credentials share a user
+name. Leave it empty for a credential reused across devices.
 
 ## 5. Query a device
 
@@ -90,8 +94,8 @@ At the top of the window:
 Only query devices you are authorised to query. Port, timeout and retries are in
 **Settings > Preferences**.
 
-On the **Query** tab, select an object in the Tree and use the **SNMP** menu or
-right-click: Get, Get Next, Get Bulk, Walk, Table and Set. Results appear in the
+On the **Query** tab, select an object in the Tree and right-click for Get,
+Get Next, Get Bulk, Walk, Table and Set. Results appear in the
 **Results** tab beside the Tree.
 
 - The search box above the Tree shows the selected object's OID. Click in it and type
@@ -141,7 +145,7 @@ This is a release candidate. The exact version is shown in **Help > About**.
 - The builds are unsigned.
 - Several features are intentionally missing: device inventory, discovery, graphs
   and saved-walk browsing were retired from SnmpB.
-- Translations are not complete; the interface is English.
+- English is the supported release language.
 
 Project page: <https://github.com/Token-Ring-Joe/mib-navigator>. To report a
 problem, open an issue on the project page and include your platform, the version from **Help > About**, and the exact

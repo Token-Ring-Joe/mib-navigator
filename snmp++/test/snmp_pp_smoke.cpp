@@ -3,6 +3,7 @@
 #include <iostream>
 
 #include <snmp_pp/auth_priv.h>
+#include <snmp_pp/address.h>
 #include <snmp_pp/octet.h>
 #include <snmp_pp/oid.h>
 #include <snmp_pp/snmperrs.h>
@@ -20,6 +21,14 @@ int fail(const char *message)
 
 int main()
 {
+    for (const char *numeric : {"127.0.0.1", "192.0.2.255", "2001:db8::1", "::1", "::ffff:192.0.2.1"}) {
+        IpAddress address(numeric);
+        if (!address.valid()) return fail("Numeric IPv4/IPv6 parsing failed");
+        IpAddress restored(address.get_printable());
+        if (!restored.valid() || restored != address)
+            return fail("Numeric IPv4/IPv6 presentation round trip failed");
+    }
+
     Oid oid("1.3.6.1.2.1.1.1.0");
     if (!oid.valid() || oid.len() != 9)
         return fail("OID construction failed");

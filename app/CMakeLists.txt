@@ -1271,11 +1271,21 @@ if(BUILD_TESTING)
             -DSNMPB_RUNTIME_DATA_DIR=$<TARGET_FILE_DIR:snmpb>
             -DSNMPB_SOURCE_DIR=${PROJECT_SOURCE_DIR}
             -DSNMPB_SMOKE_DIR=${CMAKE_CURRENT_BINARY_DIR}/launch-smoke-config
+            -DSNMPB_TEST_TIMEOUT_SCALE=${SNMPB_TEST_TIMEOUT_SCALE}
             -P ${PROJECT_SOURCE_DIR}/cmake/RunSnmpbLaunchSmoke.cmake
     )
     # The script performs two isolated launches, each with its own 45-second
     # timeout. Leave enough outer margin for both launches and CMake setup.
     set_tests_properties(snmpb.launch-smoke PROPERTIES TIMEOUT 120)
+
+    add_test(NAME snmpb.bounded-parser-shutdown
+        COMMAND ${CMAKE_COMMAND}
+            -DSNMPB_EXECUTABLE=$<TARGET_FILE:snmpb>
+            -DSNMPB_QT_BIN_DIR=$<TARGET_FILE_DIR:Qt6::Core>
+            -DSNMPB_SHUTDOWN_DIR=${CMAKE_CURRENT_BINARY_DIR}/bounded-shutdown-config
+            -DSNMPB_TEST_TIMEOUT_SCALE=${SNMPB_TEST_TIMEOUT_SCALE}
+            -P ${PROJECT_SOURCE_DIR}/cmake/RunSnmpbBoundedShutdown.cmake)
+    set_tests_properties(snmpb.bounded-parser-shutdown PROPERTIES TIMEOUT 40)
 
     # Starts the real application headless on libraries with every kind of MIB problem and
     # checks that it still loads what it can and reports what it could not, and why.
@@ -1287,17 +1297,18 @@ if(BUILD_TESTING)
             -DSNMPB_SOURCE_DIR=${PROJECT_SOURCE_DIR}
             -DSNMPB_TOLERANCE_DIR=${CMAKE_CURRENT_BINARY_DIR}/tolerance-scenarios
             -DSNMPB_PYTHON=${Python3_EXECUTABLE}
+            -DSNMPB_TEST_TIMEOUT_SCALE=${SNMPB_TEST_TIMEOUT_SCALE}
             -P ${PROJECT_SOURCE_DIR}/cmake/RunSnmpbToleranceScenarios.cmake
     )
     set_tests_properties(snmpb.tolerance-scenarios PROPERTIES TIMEOUT 1800)
 
     foreach(close_state IN ITEMS CatalogLoading ProfilePreparing EnvironmentBuilding)
-        # Each run starts from empty state so it exercises a true first launch.
-        # Without this the state directory persists between runs and keeps
-        # whatever profiles an older build created.
+        # Each run uses fresh settings and a synthetic collection. Empty settings
+        # alone would discover the user's default Documents/MIB Navigator/MIBs.
         add_test(NAME snmpb.startup-close-${close_state}-reset
-            COMMAND ${CMAKE_COMMAND} -E remove_directory
-                ${CMAKE_CURRENT_BINARY_DIR}/startup-close-${close_state})
+            COMMAND ${CMAKE_COMMAND}
+                -DSNMPB_STARTUP_DIR=${CMAKE_CURRENT_BINARY_DIR}/startup-close-${close_state}
+                -P ${PROJECT_SOURCE_DIR}/cmake/PrepareSnmpbStartupState.cmake)
         set_tests_properties(snmpb.startup-close-${close_state}-reset PROPERTIES
             FIXTURES_SETUP startup-close-${close_state}-state)
         add_test(NAME snmpb.startup-close-${close_state}
@@ -1369,4 +1380,12 @@ if(BUILD_TESTING)
         snmpb.request-config
         snmpb.preferences-settings
     )
+    get_property(workflow_tests DIRECTORY PROPERTY TESTS)
+    foreach(test IN LISTS workflow_tests)
+        get_test_property(${test} TIMEOUT deadline)
+        if(deadline GREATER 0)
+            snmpb_test_timeout(scaled_deadline ${deadline})
+            set_tests_properties(${test} PROPERTIES TIMEOUT ${scaled_deadline})
+        endif()
+    endforeach()
 endif()

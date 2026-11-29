@@ -32,6 +32,7 @@
 #include <QDir>
 #include <QFile>
 #include <QSettings>
+#include <atomic>
 #include <cstdlib>
 #include <QTextStream>
 #include <QTimer>
@@ -281,15 +282,39 @@ int main( int argc, char ** argv )
     DiagnosticLogger::log("Startup", QStringLiteral("main window show request elapsed_ms=%1").arg(mainWindowTimer.elapsed()));
     if (!startup_close_state.isEmpty())
     {
-        const auto requestedState = [startup_close_state]() {
-            if (startup_close_state == "CatalogLoading") return StartupState::CatalogLoading;
-            if (startup_close_state == "ProfilePreparing") return StartupState::ProfilePreparing;
-            return StartupState::EnvironmentBuilding;
-        }();
-        QObject::connect(snmpb.StartupCoordinatorObj(), &StartupCoordinator::stateChanged,
-                         &mw, [&mw, requestedState](StartupState state, const QString &) {
-            if (state == requestedState) QTimer::singleShot(0, &mw, &QWidget::close);
-        });
+        if (launch_smoke_test && startup_close_state == "ParserBlocked") {
+            // Exercise the actual aboutToQuit/_Exit path with an isolated, permanently
+            // blocked parser worker. No MIB grammar or real transport is involved.
+            QObject::connect(snmpb.MibModuleObj(), &MibModule::profileRuntimeReady,
+                             &mw, [&mw] {
+                auto entered = std::make_shared<std::atomic<bool>>(false);
+                auto hold = std::make_shared<std::promise<void>>();
+                MibEngine::instance().submit([entered, hold] {
+                    auto blocked = hold->get_future();
+                    auto operation = MibEngine::instance().beginOperation("shutdown regression");
+                    entered->store(true);
+                    blocked.wait();
+                });
+                auto *poll = new QTimer(&mw);
+                QObject::connect(poll, &QTimer::timeout, &mw, [entered, poll, &mw] {
+                    if (!entered->load()) return;
+                    poll->stop();
+                    DiagnosticLogger::log("Shutdown", "test parser worker is blocked", false);
+                    mw.close();
+                });
+                poll->start(10);
+            }, Qt::SingleShotConnection);
+        } else {
+            const auto requestedState = [startup_close_state]() {
+                if (startup_close_state == "CatalogLoading") return StartupState::CatalogLoading;
+                if (startup_close_state == "ProfilePreparing") return StartupState::ProfilePreparing;
+                return StartupState::EnvironmentBuilding;
+            }();
+            QObject::connect(snmpb.StartupCoordinatorObj(), &StartupCoordinator::stateChanged,
+                             &mw, [&mw, requestedState](StartupState state, const QString &) {
+                if (state == requestedState) QTimer::singleShot(0, &mw, &QWidget::close);
+            });
+        }
         QTimer::singleShot(45000, &app, [&app]() { app.exit(2); });
     }
     QTimer::singleShot(0, &snmpb, &Snmpb::StartDeferredInitialization);
@@ -301,6 +326,14 @@ int main( int argc, char ** argv )
         DiagnosticLogger::log("Shutdown", "QApplication aboutToQuit", false);
         snmpb.Shutdown();
     });
+    if (launch_smoke_test && startup_close_state == "ParserBlocked") {
+        QObject::connect(&app, &QCoreApplication::aboutToQuit, [] {
+            // Registered after Shutdown: verify that the deadline does not bypass
+            // later saves and that main() flushes them before its forced exit.
+            QSettings().setValue("smoke/late-quit-save", true);
+            DiagnosticLogger::log("Shutdown", "late quit save completed", false);
+        });
+    }
 
     // Load a file specified as argument in the Mib Editor
     if (!launch_smoke_test &&

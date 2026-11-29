@@ -1,7 +1,7 @@
 # Query Macros v1 — milestone 3 (table groups)
 
 Implemented 2026-11-10 on the owner's instruction ("Lets proceed with M3").
-Design: [query-macros-v1-design.md](query-macros-v1-design.md).
+Design: [query-macros-v1-design.md](https://github.com/Token-Ring-Joe/mib-navigator/blob/67c5ff9f6aeae95423e0cb7323cf83d732a2c81a/docs/query-macros-v1-design.md).
 
 ## What a user can do now
 

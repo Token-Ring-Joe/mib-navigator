@@ -2117,6 +2117,7 @@ void MibLibraryWidget::refreshProfileLists(const MibEffectivePlan *providedPlan)
     const auto providerReasonText = [this](MibPlanProviderReason reason) {
         switch (reason) {
         case MibPlanProviderReason::ExplicitPin: return tr("explicit provider pin");
+        case MibPlanProviderReason::ExactProfileMember: return tr("the profile lists this exact file");
         case MibPlanProviderReason::AutomaticProfileFolder: return tr("Automatic profile product affinity");
         case MibPlanProviderReason::GlobalPrecedence: return tr("global provider precedence");
         case MibPlanProviderReason::EquivalentProviders: return tr("identical duplicate providers");

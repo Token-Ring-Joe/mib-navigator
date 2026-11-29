@@ -1,3 +1,7 @@
+include("${CMAKE_CURRENT_LIST_DIR}/SnmpbTestTimeout.cmake")
+snmpb_test_timeout(launch_timeout 45)
+snmpb_test_timeout(failure_timeout 15)
+
 if(NOT DEFINED SNMPB_EXECUTABLE OR
    NOT DEFINED SNMPB_QT_BIN_DIR OR
    NOT DEFINED SNMPB_RUNTIME_DATA_DIR OR
@@ -62,7 +66,7 @@ execute_process(
     RESULT_VARIABLE smoke_result
     OUTPUT_VARIABLE smoke_stdout
     ERROR_VARIABLE smoke_stderr
-    TIMEOUT 45
+    TIMEOUT ${launch_timeout}
 )
 
 message(STATUS "SnmpB launch smoke stdout:\n${smoke_stdout}")
@@ -89,7 +93,7 @@ execute_process(
         --smoke-mib "${editor_fixture}"
     WORKING_DIRECTORY "${SNMPB_SMOKE_DIR}"
     RESULT_VARIABLE reload_result
-    TIMEOUT 45
+    TIMEOUT ${launch_timeout}
 )
 
 if(NOT reload_result EQUAL 0)
@@ -149,7 +153,7 @@ file(WRITE "${failed_smi}" "${smi_bytes}")
 execute_process(COMMAND "${CMAKE_COMMAND}" -E env --unset=SMIPATH
     "QT_QPA_PLATFORM=offscreen" "PATH=${SNMPB_QT_BIN_DIR};$ENV{PATH}"
     "${SNMPB_EXECUTABLE}" --launch-smoke-test "${failed_root}" --smoke-network
-    RESULT_VARIABLE failed_result OUTPUT_VARIABLE failed_stdout ERROR_VARIABLE failed_stderr TIMEOUT 15)
+    RESULT_VARIABLE failed_result OUTPUT_VARIABLE failed_stdout ERROR_VARIABLE failed_stderr TIMEOUT ${failure_timeout})
 file(GLOB failed_logs "${failed_root}/state/logs/MIB-Navigator-*.log")
 set(failed_diagnostics "")
 foreach(path IN LISTS failed_logs)

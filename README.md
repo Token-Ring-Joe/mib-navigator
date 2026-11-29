@@ -25,8 +25,8 @@ Bug reports and questions go in
 Download the archive for your platform from the
 [Releases page](https://github.com/Token-Ring-Joe/mib-navigator/releases), unpack
 it anywhere, and run the program. There is no installer and nothing is written
-outside the folder you unpack, apart from your settings and the application
-data folder.
+outside the folder you unpack, apart from your settings, application data and
+the chosen MIB collection.
 
 | Platform | Archive |
 |---|---|
@@ -176,7 +176,8 @@ for the full workflow.
 - [Release notes](docs/release-notes.md)
 - [Outstanding tasks](docs/outstanding-tasks.md)
 - [Query Macros design](docs/query-macros-v1-design.md) and
-  [current checkpoint](docs/query-macros-milestone-2.md)
+  [completed v1 milestones](docs/query-macros-milestone-4.md)
+- [Current release-readiness validation](docs/release-readiness-validation.md)
 - [MIB architecture](docs/mib-architecture.md) and
   [SnmpB MIB compatibility audit](docs/snmpb-mib-compatibility-audit.md)
 - [Third-party dependencies](docs/third-party-dependencies.md)

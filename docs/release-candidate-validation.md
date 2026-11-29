@@ -1,8 +1,8 @@
 # MIB Navigator release-candidate validation
 
-Current redesign guidance: 2026-11-08. The authoritative development direction
+Current guidance: 2026-11-28. The authoritative development direction
 is `docs/redesign-plan.md`; current Linux evidence and exact validation artifacts
-are recorded in `docs/query-macros-milestone-2.md` in the working tree;
+are recorded in `docs/release-readiness-validation.md` in the working tree;
 `docs/maintenance-five-validation.md` records the earlier maintenance batch.
 A historical passing build or an old temporary install is not evidence that a
 current package exists or has passed platform acceptance.
@@ -37,6 +37,15 @@ headless startup/restart, tolerance scenarios and scripted loopback SNMP. The
 GitHub Actions matrix currently excludes `snmpb.launch-smoke`; local Linux
 validation explicitly runs it. Test processes use isolated settings/collections.
 Do not launch the desktop GUI or contact real devices as an implicit build check.
+
+For an AddressSanitizer build, configure C and C++ with
+`-fsanitize=address -fno-omit-frame-pointer` and the executable linker with
+`-fsanitize=address`. Set `-DSNMPB_TEST_TIMEOUT_SCALE=3` to multiply CTest and
+child-process deadlines consistently; the default 1 preserves ordinary CI
+deadlines. This changes waiting budgets only, not assertions, request timeouts
+or performance thresholds. Broad invalid-access checks use
+`ASAN_OPTIONS=detect_leaks=0:halt_on_error=1` because of the documented residual
+libsmi leaks. Run isolated ownership/leak checks separately with detection on.
 
 Verify the actual installed executable and all packaged MIB/PIB bytes against the
 source/build. On Linux, run `ldd <installed-executable>` and require no missing
@@ -89,20 +98,21 @@ Desktop UX review is the final local step: inspect the tested build's controls,
 keyboard behavior and resized dialogs; do not ask the owner to debug internals.
 Use `manual-real-device-acceptance.md` only for separately authorized lab tests.
 The optional implementation-check feature and Watch-all/table expansion remain
-deferred. Query Macros milestone 2 adds explicit captured scalar/exact-instance
-runs, grouped Results, Stop and batch logging to the offline editor. Table
-retrieval and legacy-dialog retirement remain later milestones. See
-[the current macro milestone record](query-macros-milestone-2.md). SNMPv3 requests capture the global
+deferred. Query Macros v1 includes offline editing, captured scalar/exact and
+table runs, grouped Results, Stop and batch logging. The legacy Multiple Varbinds
+dialog is retired. See [milestone 4](query-macros-milestone-4.md). SNMPv3 requests capture the global
 context preference. Saved watches restore paused and require explicit Resume;
 verify their private definition/lock files never appear in release packages.
 
-Diagnostic/UI lifetime leaks have been reduced; remaining scanner/pending-node
+Diagnostic/UI lifetime leaks have been reduced; remaining scanner token/range-list
 leaks still require disabling leak detection for broad
 ASAN invalid-access workflows. Strict isolated widget checks should retain leak
 detection; do not describe a broad run as leak-free. Existing compiler warnings
-must remain visible. Parser shutdown may wait for a running uninterruptible parse.
-Credential storage limitations remain documented in `security.md`. Translation
-and native platform/desktop integration need their established release review.
+must remain visible. Parser shutdown waits up to five seconds before forced
+process exit if parsing has not finished; true parser cancellation is deferred.
+Credential protection is opt-in; its limits are documented in `security.md`.
+The owner chose English only. Native platform/desktop integration still requires
+acceptance on the actual packages.
 
 The release label is defined once, in `cmake/ReleaseLabel.cmake`. Do not promote, commit, push, tag or publish without the owner's
 instruction. Qt licensing/notices and release-owner name/trademark clearance

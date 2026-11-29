@@ -647,6 +647,7 @@ int main(int argc, char **argv)
             MibEffectivePlanMember dependency; dependency.identity = "NORTEL-nnSRNode-MIB";
             const bool available = std::any_of(liveModules.cbegin(), liveModules.cend(), [](const MibModuleRecord &record) { return record.name == "NORTEL-nnSRNode-MIB"; });
             dependency.membershipReason = available ? MibPlanMembershipReason::Dependency : MibPlanMembershipReason::Missing;
+            dependency.providerReason = available ? MibPlanProviderReason::ExactProfileMember : MibPlanProviderReason::None;
             plan.members.append(dependency);
             if (available) { plan.dependencyModules.append(dependency.identity); plan.effectiveModules.append(dependency.identity); }
             else plan.missingModules.append(dependency.identity);
@@ -730,6 +731,8 @@ int main(int argc, char **argv)
     }
     ok &= check(learnedRows == 1 && !staleMissing,
                 "required dependencies refresh to one available row without stale missing duplicate");
+    ok &= check(learnedRows == 1 && syncRequired->item(0)->toolTip().contains("the profile lists this exact file"),
+                "required dependency explains an exact-file provider decision after refresh");
     // ---- Profiles page: follow folders, exclude and take back files, add single files ----------
     {
         constexpr int PathRole = Qt::UserRole, KindRole = Qt::UserRole + 1, ExcludedRole = Qt::UserRole + 2;

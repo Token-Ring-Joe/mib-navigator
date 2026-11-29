@@ -62,12 +62,13 @@
 //FIXME #if defined(_MSC_VER) && defined(SNMP_PP_IPv6)
 #if defined(WIN32) && defined(SNMP_PP_IPv6)
 
-//#define EAFNOSUPPORT WSAEAFNOSUPPORT
-#define ENOSPC 28
-
+#ifndef HAVE_INET_NTOP
 const char * inet_ntop(int af, const void *src, char *dst, size_t size);
+#endif
 
+#ifndef HAVE_INET_PTON
 int inet_pton(int af, const char *src, void *dst);
+#endif
 
 #endif // defined(WIN32) && defined(SNMP_PP_IPv6)
 

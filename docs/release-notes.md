@@ -3,7 +3,9 @@
 Current release candidate: 1.0.0-rc2 (2026-11-12, with later changes listed below). The
 application is in final release validation. The RC label does not imply that Windows and
 macOS desktop acceptance or real-device SNMPv3 acceptance is complete; see
-[outstanding-tasks.md](outstanding-tasks.md) for what remains before 1.0.0.
+[release-readiness-validation.md](release-readiness-validation.md) for what remains before 1.0.0.
+Published RC2 and newer development builds currently share the same version label;
+use the source revision and source state in About to distinguish them.
 
 ## Changes since 1.0.0-rc2 (not yet in a published release)
 
@@ -13,9 +15,23 @@ macOS desktop acceptance or real-device SNMPv3 acceptance is complete; see
   Leave it empty for a credential that applies to any device.
 - **Quitting never waits long for a MIB parse.** If a very slow MIB is still being parsed when
   you close MIB Navigator, it now waits at most 5 seconds and then exits instead of staying open.
-- **Less memory is held across MIB reloads**, and the SNMP++ and libsmi sources build without
-  compiler warnings. MIB parsing results are unchanged.
+- **Less memory is held across MIB reloads.** The November 19 Linux Release warning
+  cleanup does not imply warning-free Windows/macOS builds. MIB parsing results are unchanged.
 - Test-only fix: a timing race in the launch smoke test that failed one CI run.
+- The fallback diagnostic formatter retains full pointer addresses on 64-bit Windows.
+  Native Windows IPv4/IPv6 conversion functions are selected when the SDK provides them,
+  avoiding conflicting DLL declarations. Exact-file dependency tooltips now explain
+  why that provider was chosen. These local follow-ups still need native CI.
+- **Saved MIB environments.** A large profile used to take about a minute to load every time
+  MIB Navigator started (for example 396 Extreme Networks Fabric Engine modules). The first load of
+  a profile is unchanged, but it is now saved and the next start loads it in about a second.
+  Saved copies are checked against the profile, files, parser and build identity;
+  changes invalidate them. They live under application data (`SnmpB/mibs/environments`)
+  and are safe to delete. Editor Verify still reparses to restore the live parser.
+- The request **Log** is now its own workspace; Output and Problems stay in the bottom panel.
+- Packaging adds Qt/LGPL notices and inventories, a single version-label source and
+  stricter release-tree checks, including rejection of a credential vault. Windows
+  cache replacement and native policy fixtures are fixed.
 
 ## Changes since 1.0.0-rc1
 
@@ -30,13 +46,6 @@ macOS desktop acceptance or real-device SNMPv3 acceptance is complete; see
 - Watch polls are written to the request Log.
 - SNMPv3 traps and informs: every saved credential with the same user name is tried.
 - Installation instructions for Windows, macOS and Linux in the README.
-- **Saved MIB environments.** A large profile used to take about a minute to load every time
-  MIB Navigator started (for example 396 Extreme Networks Fabric Engine modules). The first load of
-  a profile is unchanged, but it is now saved and the next start loads it in about a second. A
-  saved copy is used only if every MIB file, the profile and the application are exactly the
-  same; otherwise it is rebuilt. Saved copies are in the application data folder
-  (`SnmpB/mibs/environments`) and are safe to delete.
-- The request **Log** is now its own tab; Output and Problems stay in the bottom panel.
 
 ## Highlights
 
@@ -57,7 +66,7 @@ macOS desktop acceptance or real-device SNMPv3 acceptance is complete; see
   mismatch warnings are shared by Query, Tables, Watch and Traps.
 - Typed trap history with active-Profile reinterpretation and Copy source IP;
   request logging with plain-language SNMPv3 refusal explanations.
-- Query/MIBs/Traps workspaces, conditional MIB-only Problems, a shared Operations
+- Query/MIBs/Traps/Log workspaces, conditional MIB-only Problems, a shared Operations
   panel, Light/Dark/Follow System themes and consistent smaller-window dialogs.
 - MIB Problems text/severity filtering, severity sorting and CSV copy/export
   with full diagnostics/source paths; shared timestamped library logging.
@@ -75,28 +84,32 @@ ASCII/UTF-8 and standard textual-convention warnings, complete Counter64 range
 checking and undefined-BITS warnings. Received raw data remains available and
 unsupported hints retain received presentation. SET range/SIZE alternatives now
 accept any permitted alternative. Narrow diagnostic-buffer/UI ownership fixes
-reduce measured leaks; historical scanner/pending-node leaks remain. See
+reduce measured leaks; scanner token/range-list leaks remain after the pending-node cleanup. See
 [maintenance validation](maintenance-five-validation.md).
 
 ## Known RC limitations
 
-- Owner desktop review and current Windows/macOS CI remain release gates.
+- Owner desktop review and CI for the final changed source remain release gates.
+  Checkpoint `67c5ff9f` passed all three platforms on November 27; that run predates
+  the local readiness follow-ups. See [current validation](release-readiness-validation.md).
   Native packages are unsigned; macOS notarization is not provided.
-- Table/column Watch expansion remains deferred. Query Macros definitions can be edited
-  offline; captured execution and grouped Results remain later milestones. Saved watches require explicit Resume after
+- Table/column Watch expansion remains deferred. Query Macros v1 is implemented,
+  including captured table execution and grouped Results. Saved watches require explicit Resume after
   restart; no saved values or counter baselines are restored.
 - IANA downloads are explicit. Comparable revision metadata is unavailable,
   so automatic Check for Updates is not implemented.
 - Broader DISPLAY-HINT/TEXTUAL-CONVENTION checks remain refinements. Watch polls
-  and full PDU decoding remain outside the request log.
-- Existing application/libsmi leaks and Qt deprecation/unchecked-return warnings
+  are logged; full PDU decoding remains deferred.
+- Existing libsmi leaks and platform-specific compiler warnings
   remain. Broad ASAN invalid-access checks do not imply a leak-free application.
-  Shutdown can wait for an uninterruptible parser operation.
+  A running parser is not cancellable; shutdown waits up to five seconds before
+  exiting the process if it remains busy.
 - Credential storage has the at-rest limitations documented in `security.md`;
-  OS keychain integration remains deferred. Translations remain incomplete.
+  password protection is opt-in and OS keychain integration remains deferred.
+  The owner chose an English-only release.
 
 See `release-candidate-validation.md` for build/package checks and
 `manual-real-device-acceptance.md` for explicitly authorized lab acceptance.
-The development-tree record `docs/finish-review-validation.md` contains current
+The development-tree record `docs/release-readiness-validation.md` contains current
 Linux evidence and the exact manual-validation artifact. Report the executable's
 About-box build identity, operating system and observed behavior with an RC issue.

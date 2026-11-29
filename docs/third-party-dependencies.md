@@ -1,6 +1,6 @@
 # Bundled dependency inventory
 
-Engineering checkpoint: 2026-11-07. Version claims below distinguish the current
+Engineering checkpoint: 2026-11-28. Version claims below distinguish the current
 Linux toolchain from historical Windows artifacts. A previous package does not
 establish the contents or validation status of a new platform package.
 
@@ -22,9 +22,20 @@ with `ldd`, installed offscreen startup/restart and scripted loopback SNMP. Thos
 checks establish operation on the validated VM; they do not establish compatibility
 with older glibc/libstdc++ versions or every Linux distribution. Exact linked files,
 package versions, hashes and packaged license files are retained with the latest
-[maintenance validation](maintenance-five-validation.md).
+[release-readiness validation](release-readiness-validation.md); the earlier
+[maintenance validation](maintenance-five-validation.md) is historical evidence.
 
 ### Binaries bundled in the release archives (verified 2026-11-12 against 1.0.0-rc2)
+
+The runtime inventory below describes published RC2. A fresh archive audit on
+2026-11-28 found that all three RC2 downloads lack the Qt LGPL/GPL text files
+required by the current package policy and have no Qt section in NOTICE.md.
+Windows/Linux RC2 include six Base/SVG SPDX inventories; macOS RC2 includes
+none. The November 27 development CI archives contain all six inventories,
+the license texts and updated NOTICE.md. See
+[release-readiness validation](release-readiness-validation.md) for exact hashes
+and the owner action needed to publish corrected native packages. The public
+RC2 assets have not been modified by this work.
 
 | Archive | Qt | Bundled |
 |---|---|---|
@@ -43,7 +54,7 @@ not Qt and not covered by Qt's licence inventories:
 
 Qt itself carries smaller third-party libraries (for example under MIT, BSD-3-Clause and
 Zlib terms); they are itemised in the Qt inventories that the Windows and macOS
-archives install under `share/snmpb/licenses/Qt/`. The LGPL-3.0 and GPL-3.0 texts install
+development archives install under `share/snmpb/licenses/Qt/`. The LGPL-3.0 and GPL-3.0 texts install
 beside them, and `NOTICE.md` explains the linking and where to get Qt's source.
 
 Windows and macOS deployment uses Qt's native deployment tooling. Each new native
@@ -54,6 +65,7 @@ visible release-review items; this batch does not change the CI toolchain.
 
 Original license material is installed unchanged under `share/snmpb/licenses`.
 CMake also stages Qt SDK SPDX inventories when the selected SDK supplies them;
-the system Qt installation may not include those inventories. Release owners
-still select the Qt distribution route and complete its notices/source-material
-review before publication. This inventory does not change linkage or licensing.
+the system Qt installation may not include those inventories. The owner selected
+free LGPL Qt with dynamic linking and unsigned archives; each artifact still needs
+its notices/source-material review before publication. This inventory does not
+change linkage or licensing.

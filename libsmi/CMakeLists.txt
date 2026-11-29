@@ -98,6 +98,12 @@ target_link_libraries(snmpb_smilint
 
 if(BUILD_TESTING)
 
+    add_executable(snmpb_smi_format_pointer_test tests/format-pointer.c)
+    target_include_directories(snmpb_smi_format_pointer_test PRIVATE
+        $<IF:$<BOOL:${WIN32}>,${CMAKE_CURRENT_SOURCE_DIR}/win,${CMAKE_CURRENT_BINARY_DIR}>)
+    target_link_libraries(snmpb_smi_format_pointer_test PRIVATE snmpb_libsmi)
+    add_test(NAME libsmi.format-pointer COMMAND snmpb_smi_format_pointer_test)
+
     add_executable(snmpb_smi_diagnostic_lifetime_test tests/diagnostic-lifetime.c)
     target_link_libraries(snmpb_smi_diagnostic_lifetime_test PRIVATE snmpb_libsmi)
     add_test(NAME libsmi.diagnostic-lifetime COMMAND snmpb_smi_diagnostic_lifetime_test)

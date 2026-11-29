@@ -38,6 +38,7 @@ function(check_policy expected)
 endfunction()
 check_policy(clean)
 foreach(name IN ITEMS credential-identities.conf.v2.json CREDENTIAL-IDENTITIES.CONF.V2.JSON
+        credentials.vault CREDENTIALS.VAULT
         watches-v1.json watches-v1.json.lock query-macros-v1.json QUERY-MACROS-V1.JSON.LOCK profiles-v1.json profile-folders-v1.json
         dependency-index-v1.json MIB-Navigator-fixture.log)
     file(MAKE_DIRECTORY "${SNMPB_FIXTURE_DIR}/nested")
@@ -53,6 +54,13 @@ execute_process(COMMAND "${CMAKE_COMMAND}" "-DSNMPB_PACKAGE_ROOT=${SNMPB_FIXTURE
 if(NOT with_result EQUAL 0)
     message(FATAL_ERROR "A tree with Qt inventories was rejected: ${with_out}${with_err}")
 endif()
+file(REMOVE "${SNMPB_FIXTURE_DIR}/share/snmpb/licenses/Qt/qtsvg-fixture.spdx")
+execute_process(COMMAND "${CMAKE_COMMAND}" "-DSNMPB_PACKAGE_ROOT=${SNMPB_FIXTURE_DIR}" -DSNMPB_REQUIRE_QT_INVENTORIES=ON
+    -P "${verifier}" RESULT_VARIABLE svg_result OUTPUT_VARIABLE svg_out ERROR_VARIABLE svg_err)
+if(svg_result EQUAL 0 OR NOT "${svg_err}" MATCHES "Qt licence inventories")
+    message(FATAL_ERROR "A tree without QtSvg inventories was accepted: ${svg_out}${svg_err}")
+endif()
+file(WRITE "${SNMPB_FIXTURE_DIR}/share/snmpb/licenses/Qt/qtsvg-fixture.spdx" "inert fixture")
 file(GLOB inventories "${SNMPB_FIXTURE_DIR}/share/snmpb/licenses/Qt/qtbase-*.spdx")
 file(REMOVE ${inventories})
 execute_process(COMMAND "${CMAKE_COMMAND}" "-DSNMPB_PACKAGE_ROOT=${SNMPB_FIXTURE_DIR}" -DSNMPB_REQUIRE_QT_INVENTORIES=ON
