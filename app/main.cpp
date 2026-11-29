@@ -3,6 +3,7 @@
 #include "querymacrorunner.h"
 #include "queryresultspanel.h"
 #include "appearance.h"
+#include "credentialkeyjob.h"
 /*
     Copyright (C) 2004-2011 Martin Jolicoeur (snmpb1@gmail.com) 
 
@@ -126,6 +127,8 @@ double SmokeFontWidthFactor()
 
 int main( int argc, char ** argv )
 {
+    if (argc == 2 && QByteArray(argv[1]) == "--credential-key-helper")
+        return RunCredentialKeyHelper(argc, argv);
     bool launch_smoke_test = false;
     QString smoke_config_dir;
     QString smoke_mib_file;
@@ -368,6 +371,20 @@ int main( int argc, char ** argv )
                              << " platform=" << QGuiApplication::platformName() << Qt::endl;
                 check(valid && qAbs(mw.devicePixelRatioF() - requestedScale) < 0.01,
                       "UI matrix uses the requested device pixel ratio");
+            }
+            {
+                // Exercise the installed executable's helper mode too (the
+                // Windows application uses a GUI subsystem, unlike unit tests).
+                CredentialKeyJob keyJob;
+                QEventLoop wait;
+                QByteArray derived;
+                QObject::connect(&keyJob, &CredentialKeyJob::finished, &wait,
+                    [&](const QByteArray &keys, const QString &error) { if (error.isEmpty()) derived = keys; wait.quit(); });
+                QTimer::singleShot(10000, &wait, [&] { keyJob.cancel(); wait.quit(); });
+                keyJob.start("helper-test", "1234567890123456", 2000);
+                wait.exec();
+                check(derived.toBase64() == "sqlSXe+CDCyhfj9VTU62luRCLccxbvqb+sBg20FFYTKAWvm96PHf4IKQ5jB3ma27L5e0gEcuxxsaJaP84de6IQ==",
+                      "application helper derives the independent PBKDF2 vector through private pipes");
             }
 
             // Record what the Environment build reported, so scripted tests can verify

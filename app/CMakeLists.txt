@@ -8,6 +8,7 @@ set(SNMPB_APP_SOURCES
     communitycredentialrepository.cpp
     communitycredentialservice.cpp
     credentialprotection.cpp
+    credentialkeyjob.cpp
     credentialprotectiondialog.cpp
     credentialvault.cpp
     communitycredentialmanager.cpp
@@ -123,6 +124,7 @@ set(SNMPB_APP_HEADERS
     communitycredentialmanager.h
     credentialsdialog.h
     credentialprotection.h
+    credentialkeyjob.h
     credentialprotectiondialog.h
     credentialsecretstore.h
     credentialvault.h
@@ -1093,6 +1095,23 @@ if(BUILD_TESTING)
         add_test(NAME snmpb.credential-protection COMMAND $<TARGET_FILE:snmpb_credential_protection_test>)
     endif()
     set_tests_properties(snmpb.credential-protection PROPERTIES TIMEOUT 120)
+
+    add_executable(snmpb_credential_password_work_test
+        credentialkeyjob.cpp credentialkeyjob.h credentialpasswordwork_test.cpp
+        credentialprotectiondialog.cpp credentialprotectiondialog.h
+        credentialprotection.cpp credentialprotection.h credentialvault.cpp credentialvault.h
+        communitycredentialrepository.cpp communitycredentialrepository.h
+        communitycredentialservice.cpp communitycredentialservice.h
+        usmcredentialrepository.cpp usmcredentialrepository.h
+        usmcredentialservice.cpp usmcredentialservice.h
+        credentialrecords.cpp credentialrecords.h)
+    set_target_properties(snmpb_credential_password_work_test PROPERTIES AUTOMOC ON)
+    target_link_libraries(snmpb_credential_password_work_test PRIVATE
+        Qt6::Core Qt6::Network Qt6::Widgets snmpb_libtomcrypt)
+    add_test(NAME snmpb.credential-password-work COMMAND ${CMAKE_COMMAND} -E env
+        "QT_QPA_PLATFORM=offscreen" $<TARGET_FILE:snmpb_credential_password_work_test>)
+    snmpb_configure_qt_test_runtime(snmpb.credential-password-work)
+    set_tests_properties(snmpb.credential-password-work PROPERTIES TIMEOUT 180)
 
     add_executable(snmpb_credential_architecture_test
          snmprequestsettings.h

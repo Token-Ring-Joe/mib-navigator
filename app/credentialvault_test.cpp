@@ -70,14 +70,18 @@ int main(int argc, char **argv)
         CredentialVault future(dir.filePath("newer.json"));
         check(!future.unlock("correct horse") && future.error().contains("newer version"), "an unknown format is refused untouched");
     }
-    {   // Storing changes, and a fresh salt/IV each time.
+    {   // Ordinary saves reuse the unlocked key, with a fresh random IV.
         CredentialVault vault(path);
         check(!vault.store(secrets), "a locked vault cannot be written");
         check(vault.unlock("correct horse"), "unlock for update");
         const QByteArray one = slurp(path);
         auto changed = secrets; changed["c1/read"] = "new-community"; changed.remove("c1/write");
         check(vault.store(changed) && vault.secrets() == changed, "store replaces the secret set");
-        check(slurp(path) != one, "the file is rewritten with a new salt and IV");
+        const auto beforeEnvelope = QJsonDocument::fromJson(one).object();
+        const auto afterEnvelope = QJsonDocument::fromJson(slurp(path)).object();
+        check(slurp(path) != one && beforeEnvelope.value("iv") != afterEnvelope.value("iv") &&
+              beforeEnvelope.value("salt") == afterEnvelope.value("salt"),
+              "an unlocked save reuses the key/salt with a fresh IV");
         vault.lock();
         check(!vault.isUnlocked() && vault.secrets().isEmpty(), "lock forgets every secret");
         CredentialVault again(path); check(again.unlock("correct horse") && again.secrets() == changed, "stored changes persist");

@@ -11,26 +11,34 @@ bool CredentialProtection::fail(const QString &message)
     return false;
 }
 
-bool CredentialProtection::unlockVault(const QString &password)
+CredentialVault::PreparedKey CredentialProtection::prepareKey(CredentialVault::KeyOperation operation,
+                                                             const QString &password)
+{
+    const auto request = vault->prepareKey(operation, password);
+    lastError = vault->error();
+    return request;
+}
+
+bool CredentialProtection::unlockVault(const QString &password, const CredentialVault::PreparedKey *prepared)
 {
     lastError.clear();
-    if (!vault->unlock(password)) return fail(vault->error());
+    if (!vault->unlock(password, prepared)) return fail(vault->error());
     emit stateChanged();
     return true;
 }
 
 bool CredentialProtection::unlock(const QString &password, CommunityCredentialService *communities,
-                                  UsmCredentialService *users)
+                                  UsmCredentialService *users, const CredentialVault::PreparedKey *prepared)
 {
     if (!vault->exists()) return fail(tr("Password protection is not turned on."));
-    if (!unlockVault(password)) return false;
+    if (!unlockVault(password, prepared)) return false;
     communities->reload();
     users->reload();
     return true;
 }
 
 bool CredentialProtection::enable(const QString &password, CommunityCredentialService *communities,
-                                  UsmCredentialService *users)
+                                  UsmCredentialService *users, const CredentialVault::PreparedKey *prepared)
 {
     lastError.clear();
     if (vault->exists()) return fail(tr("Password protection is already turned on."));
@@ -48,7 +56,7 @@ bool CredentialProtection::enable(const QString &password, CommunityCredentialSe
         secrets.insert(CredentialSecretKeys::usm(r.identity.credentialId, QStringLiteral("priv")), r.privacySecret.bytes());
     }
     // 1. The vault first: until it exists nothing has changed.
-    if (!vault->create(password, secrets)) return fail(vault->error());
+    if (!vault->create(password, secrets, prepared)) return fail(vault->error());
 
     // 2. Rewrite both credential files without secrets.
     communities->attachSecretStore(vault);
@@ -101,10 +109,11 @@ bool CredentialProtection::disable(const QString &password, CommunityCredentialS
     return true;
 }
 
-bool CredentialProtection::changePassword(const QString &current, const QString &replacement)
+bool CredentialProtection::changePassword(const QString &current, const QString &replacement,
+                                          const CredentialVault::PreparedKey *prepared)
 {
     lastError.clear();
     if (replacement.isEmpty()) return fail(tr("Enter a new master password."));
-    if (!vault->changePassword(current, replacement)) return fail(vault->error());
+    if (!vault->changePassword(current, replacement, prepared)) return fail(vault->error());
     return true;
 }

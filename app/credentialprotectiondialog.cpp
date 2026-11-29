@@ -3,6 +3,10 @@
 #include "communitycredentialservice.h"
 #include "usmcredentialservice.h"
 #include "dialoglayout.h"
+#include "credentialkeyjob.h"
+#include <QApplication>
+#include <QPointer>
+#include <QProgressBar>
 #include <QDialogButtonBox>
 #include <QFile>
 #include <QHBoxLayout>
@@ -13,19 +17,100 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
-bool PromptToUnlockCredentials(CredentialProtection *protection, QWidget *parent,
-                               const std::function<bool(const QString &)> &attempt)
+namespace {
+using ApplyKey = std::function<bool(const CredentialVault::PreparedKey *)>;
+using KeyDone = std::function<void(bool, const QString &)>;
+
+// A modal child prevents concurrent credential edits, while its event loop
+// remains free to repaint, service timers and Cancel. It never owns services.
+void runPasswordWork(CredentialProtection *protection, QWidget *parent, const QString &password,
+                     CredentialVault::KeyOperation operation, const ApplyKey &apply, const KeyDone &done)
 {
-    QString hint;
-    for (;;) {
-        bool accepted = false;
-        const QString password = QInputDialog::getText(parent, QObject::tr("Unlock credentials"),
-            hint + QObject::tr("Enter the master password to unlock the saved credentials."),
-            QLineEdit::Password, QString(), &accepted);
-        if (!accepted) return false;
-        if (attempt ? attempt(password) : protection->unlockVault(password)) return true;
-        hint = protection->error() + QStringLiteral("\n\n");
-    }
+    auto prepared = protection->prepareKey(operation, password);
+    if (!prepared.valid) { done(false, protection->error()); return; }
+    auto *progress = new QDialog(parent);
+    progress->setAttribute(Qt::WA_DeleteOnClose);
+    progress->setObjectName("CredentialKeyProgress"); progress->setWindowTitle(QObject::tr("Password protection"));
+    auto *layout = new QVBoxLayout(progress);
+    layout->addWidget(new QLabel(QObject::tr("Checking the password…"), progress));
+    auto *bar = new QProgressBar(progress); bar->setRange(0, 0); layout->addWidget(bar);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, progress); layout->addWidget(buttons);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, progress, &QDialog::reject);
+    auto *job = new CredentialKeyJob(progress);
+    auto completed = std::make_shared<bool>(false);
+    QPointer<CredentialProtection> guard(protection);
+    QObject::connect(progress, &QDialog::finished, job, [job, done, completed] {
+        job->cancel();
+        if (!*completed) { *completed = true; done(false, QString()); }
+    });
+    QObject::connect(protection, &QObject::destroyed, progress, &QDialog::reject);
+    QObject::connect(qApp, &QCoreApplication::aboutToQuit, progress, &QDialog::reject);
+    QPointer<QDialog> progressGuard(progress);
+    QObject::connect(job, &CredentialKeyJob::finished, progress,
+        [progressGuard, guard, prepared, apply, done, completed](const QByteArray &keys, const QString &error) mutable {
+            auto progress = progressGuard;
+            if (!guard) { progress->reject(); return; }
+            prepared.keys = keys;
+            const bool success = error.isEmpty() && apply(&prepared);
+            if (!progress || !guard) return;
+            const QString message = error.isEmpty() ? guard->error() : error;
+            prepared.keys.fill('\0');
+            *completed = true;
+            progress->accept();
+            done(success, message);
+        });
+    progress->open();
+    job->start(password, prepared.salt, prepared.iterations);
+}
+}
+
+bool PromptToUnlockCredentials(CredentialProtection *protection, QWidget *parent,
+    const std::function<bool(const QString &, const CredentialVault::PreparedKey *)> &attempt)
+{
+    QPointer<QDialog> dialog = new QDialog(parent);
+    dialog->setObjectName("CredentialUnlockPrompt"); dialog->setWindowTitle(QObject::tr("Unlock credentials"));
+    auto *layout = new QVBoxLayout(dialog);
+    auto *hint = new QLabel(QObject::tr("Enter the master password to unlock the saved credentials."), dialog);
+    hint->setObjectName("CredentialUnlockHint"); hint->setWordWrap(true); layout->addWidget(hint);
+    auto *password = new QLineEdit(dialog); password->setObjectName("CredentialUnlockPassword");
+    password->setEchoMode(QLineEdit::Password); password->setAccessibleName(QObject::tr("Master password"));
+    layout->addWidget(password);
+    auto *bar = new QProgressBar(dialog); bar->setObjectName("CredentialUnlockProgress");
+    bar->setRange(0, 0); bar->hide(); layout->addWidget(bar);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, dialog);
+    layout->addWidget(buttons);
+    QPointer<CredentialProtection> guard(protection);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
+    QObject::connect(protection, &QObject::destroyed, dialog, &QDialog::reject);
+    QObject::connect(qApp, &QCoreApplication::aboutToQuit, dialog, &QDialog::reject);
+    QObject::connect(buttons, &QDialogButtonBox::accepted, dialog, [=] {
+        if (!guard || !password->isEnabled()) return;
+        const QString entered = password->text();
+        auto prepared = guard->prepareKey(CredentialVault::KeyOperation::Unlock, entered);
+        if (!prepared.valid) { hint->setText(guard->error()); return; }
+        password->setEnabled(false); buttons->button(QDialogButtonBox::Ok)->setEnabled(false);
+        hint->setText(QObject::tr("Checking the password…")); bar->show();
+        auto *job = new CredentialKeyJob(dialog);
+        QObject::connect(dialog, &QDialog::finished, job, &CredentialKeyJob::cancel);
+        QObject::connect(job, &CredentialKeyJob::finished, dialog,
+            [=](const QByteArray &keys, const QString &error) mutable {
+                job->deleteLater();
+                if (!guard) { dialog->reject(); return; }
+                prepared.keys = keys;
+                const bool success = error.isEmpty() && (attempt ? attempt(entered, &prepared)
+                                                                 : guard->unlockVault(entered, &prepared));
+                prepared.keys.fill('\0');
+                if (success) { password->clear(); dialog->accept(); return; }
+                hint->setText(error.isEmpty() ? guard->error() : error);
+                bar->hide(); password->setEnabled(true); password->selectAll(); password->setFocus();
+                buttons->button(QDialogButtonBox::Ok)->setEnabled(true);
+            });
+        job->start(entered, prepared.salt, prepared.iterations);
+    });
+    DialogLayout::initialize(*dialog, QSize(440, 180));
+    const bool unlocked = dialog->exec() == QDialog::Accepted;
+    if (dialog) delete dialog;
+    return unlocked;
 }
 
 CredentialProtectionDialog::CredentialProtectionDialog(CredentialProtection *p,
@@ -101,24 +186,31 @@ bool CredentialProtectionDialog::askNewPassword(QString *password)
     return true;
 }
 
+void CredentialProtectionDialog::setBusy(bool busy)
+{
+    for (auto *button : {turnOnButton, turnOffButton, changeButton, unlockButton}) button->setEnabled(!busy);
+}
+
 void CredentialProtectionDialog::turnOn()
 {
     result->clear();
     QString password;
     if (!askNewPassword(&password)) return;
-    if (!protection->enable(password, communities, users)) {
-        result->setText(protection->error()); refresh();
-        QMessageBox::warning(this, tr("Password protection"), protection->error());
-        return;
-    }
-    QString message = tr("Password protection is on. Saved secrets are now encrypted.");
-    if (!legacyUsmFile.isEmpty() && QFile::exists(legacyUsmFile))
-        message += tr("\n\nAn older MIB Navigator or SnmpB file, %1, may still contain SNMPv3 passwords as readable text. "
-                      "It is no longer used and was not changed or deleted; remove it yourself if you do not need it.")
-                       .arg(legacyUsmFile);
-    result->setText(message);
-    refresh();
-    QMessageBox::information(this, tr("Password protection"), message);
+    setBusy(true);
+    QPointer<CredentialProtectionDialog> self(this);
+    runPasswordWork(protection, this, password, CredentialVault::KeyOperation::Create,
+        [this, password](const CredentialVault::PreparedKey *key) { return protection->enable(password, communities, users, key); },
+        [self](bool success, const QString &error) {
+            if (!self) return;
+            self->setBusy(false); self->refresh();
+            if (!success) { self->result->setText(error); return; }
+            QString message = tr("Password protection is on. Saved secrets are now encrypted.");
+            if (!self->legacyUsmFile.isEmpty() && QFile::exists(self->legacyUsmFile))
+                message += tr("\n\nAn older MIB Navigator or SnmpB file, %1, may still contain SNMPv3 passwords as readable text. "
+                              "It is no longer used and was not changed or deleted; remove it yourself if you do not need it.")
+                               .arg(self->legacyUsmFile);
+            self->result->setText(message);
+        });
 }
 
 void CredentialProtectionDialog::turnOff()
@@ -148,20 +240,27 @@ void CredentialProtectionDialog::changePassword()
     if (!ok) return;
     QString replacement;
     if (!askNewPassword(&replacement)) return;
-    if (!protection->changePassword(current, replacement)) {
-        result->setText(protection->error());
-        QMessageBox::warning(this, tr("Password protection"), protection->error());
-        return;
-    }
-    result->setText(tr("The master password was changed."));
-    QMessageBox::information(this, tr("Password protection"), tr("The master password was changed."));
+    setBusy(true);
+    QPointer<CredentialProtectionDialog> self(this);
+    runPasswordWork(protection, this, replacement, CredentialVault::KeyOperation::ChangePassword,
+        [this, current, replacement](const CredentialVault::PreparedKey *key) {
+            return protection->changePassword(current, replacement, key);
+        }, [self](bool success, const QString &error) {
+            if (!self) return;
+            self->setBusy(false); self->refresh();
+            self->result->setText(success ? tr("The master password was changed.") : error);
+        });
 }
 
 void CredentialProtectionDialog::unlock()
 {
     result->clear();
-    if (PromptToUnlockCredentials(protection, this, [this](const QString &password) {
-            return protection->unlock(password, communities, users); }))
-        result->setText(tr("Credentials unlocked."));
-    refresh();
+    QPointer<CredentialProtectionDialog> self(this);
+    const bool unlocked = PromptToUnlockCredentials(protection, this,
+        [this](const QString &password, const CredentialVault::PreparedKey *key) {
+            return protection->unlock(password, communities, users, key);
+        });
+    if (!self) return;
+    if (unlocked) self->result->setText(tr("Credentials unlocked."));
+    self->refresh();
 }

@@ -27,6 +27,11 @@ and an HMAC checked before decryption. The master password is never stored.
 A wrong password or damaged vault refuses access. Cancelling startup unlock
 keeps credentials locked; they can be unlocked later from Credentials.
 
+Password checking shows progress and supports Cancel while the application keeps
+responding. Cancelling discards the calculation and leaves saved files unchanged.
+The unlocked session retains its derived key in memory and uses a fresh random
+IV for each credential save; locking or closing clears the session key.
+
 Enabling/disabling protection writes the replacement stores before removing the
 previous secret store and attempts rollback on failure. A partial failure keeps
 the vault when it may contain the only copy. Losing the master password means

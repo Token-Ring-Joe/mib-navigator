@@ -31,18 +31,20 @@ public:
     bool isUnlocked() const { return vault->isUnlocked(); }
     QString error() const { return lastError; }
     QString vaultPath() const { return vault->path(); }
+    CredentialVault::PreparedKey prepareKey(CredentialVault::KeyOperation operation, const QString &password);
 
     bool enable(const QString &password, CommunityCredentialService *communities,
-                UsmCredentialService *users);
+                UsmCredentialService *users, const CredentialVault::PreparedKey *prepared = nullptr);
     // Turning protection off re-asks for the master password even though the vault is open.
     bool disable(const QString &password, CommunityCredentialService *communities,
                  UsmCredentialService *users);
-    bool changePassword(const QString &current, const QString &replacement);
+    bool changePassword(const QString &current, const QString &replacement,
+                        const CredentialVault::PreparedKey *prepared = nullptr);
     // Wrong password: false, nothing changes. Success reloads both services.
     bool unlock(const QString &password, CommunityCredentialService *communities,
-                UsmCredentialService *users);
+                UsmCredentialService *users, const CredentialVault::PreparedKey *prepared = nullptr);
     // Startup helper: unlock the vault only; the services are created afterwards.
-    bool unlockVault(const QString &password);
+    bool unlockVault(const QString &password, const CredentialVault::PreparedKey *prepared = nullptr);
 
 signals:
     void stateChanged();

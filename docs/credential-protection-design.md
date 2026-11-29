@@ -22,6 +22,37 @@ The master password is never stored. Lost password means lost secrets; the non-s
 details (IDs, names, users, protocols) stay in the existing files so secrets can be
 re-entered and every credential ID is preserved.
 
+## Responsive password operations (2026-11-29)
+
+Startup unlock, later unlock, Turn on and Change password calculate PBKDF2 through
+a cancellable `QProcess` child of the same executable. The helper runs before
+QApplication/settings/logging initialization. It receives only password bytes,
+salt and iteration count through private pipes; it receives no vault path and
+never reads or writes credential files. Passwords and derived keys are absent
+from command arguments, environment variables and diagnostics. Long UTF-8
+passwords retain the existing input control's range.
+
+The dialog remains responsive with progress feedback and Cancel. Cancelling,
+closing its parent or quitting kills the helper and discards its result. The UI
+thread alone applies results and owns services, repository migration/rollback
+and file commits. Publication checks the operation, password fingerprint,
+in-memory revision and exact vault-file hash; a stale result cannot unlock or
+overwrite a changed vault.
+
+The format, algorithms and 600,000-round default are unchanged. An unlocked vault
+keeps its derived key in memory alongside its already available secrets and
+password confirmation state. Ordinary saves reuse that key and salt with a fresh
+random IV and MAC, avoiding repeated password calculations. Creating a vault or
+changing its password generates a fresh salt. Lock/destruction clears the session
+key; saving refuses to overwrite a vault changed externally since unlock.
+
+`snmpb.credential-password-work` exercises production-strength responsiveness,
+wrong-password retry and service reload, Cancel and parent destruction, the
+accepted 50,000,000-round cancellation case, actual Turn on/Change password
+dialogs, long UTF-8 pipe input, stale results and an independent old-format
+reference vector. Application startup/restart tests also exercise the packaged
+executable's helper mode, including Windows GUI-subsystem builds.
+
 ## Wired in (2026-11-10)
 
 Owner decision: the default stays as before (secrets in the credential files); the master
