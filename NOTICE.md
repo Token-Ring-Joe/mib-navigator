@@ -38,3 +38,11 @@ Public License version 3. The texts are in `share/snmpb/licenses/Qt/LGPL-3.0.txt
 
 Other components shipped in the Windows archive are listed in
 `third-party-dependencies.md`.
+
+## Microsoft runtime
+
+Windows MSVC builds include Microsoft's unmodified redistributable Visual C++
+runtime DLLs beside the executable. These files retain Microsoft's copyright
+and licence terms; they are not licensed under the application's GPL notice.
+See [Microsoft's redistribution guidance](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files)
+and the packaged dependency inventory.

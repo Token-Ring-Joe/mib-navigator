@@ -46,6 +46,11 @@ expected.
 
 Qt and the other libraries are included.
 
+New development packages also include the Visual C++ runtime. The published RC2
+archive predates that packaging fix. If it reports a missing `MSVCP140` or
+`VCRUNTIME140` DLL, install Microsoft's x64 Visual C++ Redistributable from
+[Microsoft's download page](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
+
 ### macOS
 
 Apple Silicon (M1 or newer) only. Intel Macs are not supported by this build.

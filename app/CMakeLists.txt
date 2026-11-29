@@ -343,10 +343,16 @@ install(TARGETS snmpb
 )
 
 if(WIN32 OR APPLE)
+    set(SNMPB_QT_DEPLOY_OPTIONS)
+    if(MSVC)
+        # CMake installs the selected toolchain's runtime above the app target.
+        list(APPEND SNMPB_QT_DEPLOY_OPTIONS NO_COMPILER_RUNTIME)
+    endif()
     qt_generate_deploy_app_script(
         TARGET snmpb
         OUTPUT_SCRIPT SNMPB_QT_DEPLOY_SCRIPT
         NO_UNSUPPORTED_PLATFORM_ERROR
+        ${SNMPB_QT_DEPLOY_OPTIONS}
     )
     install(SCRIPT ${SNMPB_QT_DEPLOY_SCRIPT})
 endif()

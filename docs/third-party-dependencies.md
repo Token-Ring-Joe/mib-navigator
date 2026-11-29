@@ -49,8 +49,20 @@ not Qt and not covered by Qt's licence inventories:
 | File | What it is | Terms |
 |---|---|---|
 | `D3Dcompiler_47.dll` | Microsoft Direct3D shader compiler | Microsoft redistributable; not open source |
+
 | `opengl32sw.dll` | Mesa llvmpipe software OpenGL fallback | MIT (Mesa) |
 | `icuuc.dll` | ICU common library forwarder stub | ICU / Unicode licence |
+
+The recovery-checkpoint Windows CI archive also imports `MSVCP140.dll`,
+`MSVCP140_1.dll`, `MSVCP140_2.dll`, `VCRUNTIME140.dll` and `VCRUNTIME140_1.dll`,
+but did not include them. The runner's existing runtime hid this deployment gap.
+The follow-up now discovers the configured Visual Studio toolchain's
+redistributable DLLs with CMake's `InstallRequiredSystemLibraries` and installs
+them beside the executable; Qt continues to own Qt deployment. Release policy
+rejects missing runtime dependencies. Native package verification is recorded
+in the current readiness report. The published RC2 archive predates this fix.
+See [Microsoft's redistribution guidance](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files)
+and [CMake's runtime discovery module](https://cmake.org/cmake/help/latest/module/InstallRequiredSystemLibraries.html).
 
 Qt itself carries smaller third-party libraries (for example under MIT, BSD-3-Clause and
 Zlib terms); they are itemised in the Qt inventories that the Windows and macOS

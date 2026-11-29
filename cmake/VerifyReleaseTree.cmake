@@ -67,6 +67,18 @@ else()
     set(mib_root "share/snmpb")
 endif()
 
+# Native Windows packages use the MSVC Qt kit. These are imported by the
+# application and Qt Core/Gui; a runner's global runtime must not hide omissions.
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Windows" OR SNMPB_REQUIRE_MSVC_RUNTIME)
+    list(APPEND required_files
+        "bin/msvcp140.dll"
+        "bin/msvcp140_1.dll"
+        "bin/msvcp140_2.dll"
+        "bin/vcruntime140.dll"
+        "bin/vcruntime140_1.dll"
+    )
+endif()
+
 # The archives that bundle Qt (Windows, macOS) must also carry Qt's own licence inventories.
 # (SNMPB_REQUIRE_QT_INVENTORIES forces the rule on any host; the policy test uses it.)
 if(SNMPB_REQUIRE_QT_INVENTORIES OR CMAKE_HOST_SYSTEM_NAME STREQUAL "Windows" OR CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")

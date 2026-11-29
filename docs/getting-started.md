@@ -20,6 +20,11 @@ The builds are unsigned, so Windows SmartScreen and macOS Gatekeeper warn on the
 first launch. On Windows choose **More info**, then **Run anyway**. On macOS
 right-click the app and choose **Open**.
 
+The published Windows RC2 archive may also need Microsoft's x64
+[Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)
+if it reports a missing `MSVCP140` or `VCRUNTIME140` DLL. New development packages
+include those runtime files.
+
 ## 2. Add your MIBs
 
 MIB Navigator reads MIB files from one visible folder, by default

@@ -48,6 +48,19 @@ foreach(name IN ITEMS credential-identities.conf.v2.json CREDENTIAL-IDENTITIES.C
 endforeach()
 check_policy(clean)
 
+# Qt's MSVC build imports these DLLs even when they exist on the CI runner.
+# Exercise the Windows runtime rule on every host, independent of system DLLs.
+foreach(name IN ITEMS msvcp140.dll msvcp140_1.dll msvcp140_2.dll vcruntime140.dll vcruntime140_1.dll)
+    file(REMOVE "${SNMPB_FIXTURE_DIR}/bin/${name}")
+    execute_process(COMMAND "${CMAKE_COMMAND}" "-DSNMPB_PACKAGE_ROOT=${SNMPB_FIXTURE_DIR}"
+        -DSNMPB_REQUIRE_MSVC_RUNTIME=ON -P "${verifier}"
+        RESULT_VARIABLE runtime_result OUTPUT_VARIABLE runtime_out ERROR_VARIABLE runtime_err)
+    if(runtime_result EQUAL 0 OR NOT "${runtime_err}" MATCHES "Required release file is missing")
+        message(FATAL_ERROR "A tree without an MSVC runtime dependency was accepted: ${runtime_out}${runtime_err}")
+    endif()
+    file(WRITE "${SNMPB_FIXTURE_DIR}/bin/${name}" "inert fixture")
+endforeach()
+
 # A guide can link to another packaged file, an anchor, or an external URL.
 # Missing local targets must fail even when they are not in required_files.
 file(MAKE_DIRECTORY "${SNMPB_FIXTURE_DIR}/notes")
