@@ -4,8 +4,10 @@ The owner requested autonomous release-readiness work, emergency preservation
 because of suspected ESXi instability, then completion of the remaining headless
 checks. The tested code checkpoint is `54c138684e5e5a7cb0557e129bc289275f63c02a`
 on `modernize/qt6-cmake`. Later documentation updates do not change its runtime.
-The version remains 1.0.0-rc2; no merge, tag or public release was made. No desktop
-GUI was launched and no real SNMP device was contacted.
+The version remains 1.0.0-rc2; no merge, tag or public release was made. The
+automated pass did not launch a desktop GUI. The owner subsequently said
+"Proceed" to the proposed desktop check; that Linux session is recorded below.
+No real SNMP device was contacted.
 
 ## Implemented behavior and defects fixed
 
@@ -119,6 +121,52 @@ and local notice-only repair candidates exist. No public asset was changed.
 Publishing corrected releases remains an owner decision. This is an engineering
 inventory, not a legal-compliance or naming-clearance determination.
 
+## Owner-authorized Linux desktop check — 2026-11-29
+
+The installed, unchanged `54c13868` runtime was opened on the active GNOME
+desktop using Qt xcb/XWayland. Configuration, application data, cache, a synthetic
+`DESKTOP-QA-MIB` collection and a disposable saved community credential were
+isolated under `/home/synoptics/mib-navigator-validation/desktop-acceptance-2026-11-29`.
+No personal credential store was copied or edited, and no SNMP request was sent.
+
+Fourteen scenario checks passed: startup Ready; Automatic Profile discovery and
+selection; collection search; tree Find/Find Next and Inspector metadata;
+window resize; Light/Dark/Follow System themes; enabling password protection;
+protected-startup prompting; cancel-and-remain-locked; wrong-password refusal
+and retry; correct unlock with enabled masked secret fields; protected restart
+with the selected Profile restored; and clean exit/personal-state isolation.
+The Inspector showed the expected module, OID `1.3.6.1.4.1.64997.1`, enum values,
+read-only access, current status and description. At 1320 by 900 the expanded
+synthetic branch and Inspector were readable. The default smaller window was
+also inspected; deep branches need more tree-pane width.
+
+**New UX limitation:** production-strength password checks synchronously pause
+this VM's UI for about five seconds: wrong password **5.033 s**, correct retry
+**4.885 s**, protected startup through Ready **7.391 s**. The vault stays at
+**600,000 rounds**. A separate read-only comparison of the current Qt derivation
+and the already-vendored LibTomCrypt implementation produced identical 64-byte
+keys at that setting (5.042 s versus 3.355 s), but would still block the UI.
+No cryptographic implementation, work factor, persistence schema or application
+code was changed during this desktop check. Responsive progress/asynchronous
+password work remains a separate UX improvement; these functional results do
+not approve the pause as final release UX.
+
+AT-SPI actions and popup navigation were used to drive the real desktop widgets.
+Some modal calls and calls made during key derivation exceeded the accessibility
+client deadline; the resulting dialogs/state were inspected after completion.
+The toolkit also reports its unsupported GetApplicationBusAddress call. Direct
+synthetic typing was unreliable under Wayland, so physical keyboard/mouse/RDP,
+high-DPI and native Windows/macOS desktop acceptance are not established by this
+session. This limitation was not classified as an application crash or flake.
+
+The test process was closed normally. A fresh before/after audit confirms all
+**1,418 personal settings, collection and application-data files** are unchanged.
+Evidence, screenshots, timings and the disposable fixture are under that task
+directory; `evidence/desktop-validation.json` records the checks and limits.
+A checksum-verified private NAS copy is recorded under
+`/mnt/nas/Work/Private/MIB-Navigator-Recovery/desktop-acceptance-2026-11-29`.
+This follow-up changes two documentation files only; no file-scope guardrail was triggered.
+
 ## Artifacts and owner acceptance
 
 - Debug build: `/home/synoptics/src/snmpb-next/build-linux-debug`
@@ -132,10 +180,9 @@ inventory, not a legal-compliance or naming-clearance determination.
   `/mnt/nas/Work/Private/MIB-Navigator-Recovery/readiness-completion-2026-11-28`
 - Original emergency backup remains intact; see [the recovery record](recovery-checkpoint-2026-11-28.md).
 
-Automatable readiness work is complete. The build is ready for manual UX
-validation: start the executable, choose a familiar MIB Profile and browse/query
-as usual; check password-protection startup/cancel/unlock on an isolated test
-configuration. Native packaged desktop behavior, separately authorized SNMPv3/
-notification lab acceptance, naming clearance and version/merge/tag/publication
-remain owner work. Unsigned/free distribution and English-only language remain
+Automatable readiness work and the basic isolated Linux desktop checks above
+are complete. Remaining acceptance covers the password-check UI pause, physical
+keyboard/mouse/RDP and high-DPI behavior, native Windows/macOS desktops,
+separately authorized SNMPv3/notification lab acceptance, naming clearance and
+version/merge/tag/publication decisions. Unsigned/free distribution and English-only language remain
 the chosen direction. No further autonomous feature work is implied.

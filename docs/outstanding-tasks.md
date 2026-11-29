@@ -8,6 +8,14 @@ passed. Missing linked guides and Windows compiler-runtime packaging were fixed.
 See [current validation and exact artifacts](release-readiness-validation.md).
 Remaining gates are owner desktop/lab acceptance and release decisions.
 
+**Linux desktop follow-up, 2026-11-29:** the owner authorized the proposed
+check. Synthetic Profile browsing/Inspector, resize, themes and password-protection
+startup/cancel/wrong-password/retry/unlock checks passed on the actual GNOME
+session with isolated data. Personal files are unchanged. Password derivation
+still pauses the UI for about five seconds at 600,000 rounds; responsiveness,
+physical input/high-DPI, Windows/macOS desktop, lab and release acceptance remain.
+See the desktop section of the current validation report.
+
 Recovery audit: [November 28 preservation checkpoint](recovery-checkpoint-2026-11-28.md).
 The owner authorized Git commit/push for preservation; release publication remains separate.
 
@@ -157,8 +165,11 @@ does not authorize a commit, push, tag or publication.
     password ([design](credential-protection-design.md)). Default is unchanged
     (secrets in the credential files); Credentials > "Password protection…" turns
     the encrypted vault on, off, changes the password, or unlocks. Still open:
-    manual acceptance on the Linux desktop (startup prompt, cancel-and-unlock),
-    and a later choice of OS-keychain or password-manager backends, which the
+    **Update 2026-11-29:** isolated Linux desktop startup, cancel-and-unlock,
+    wrong-password/retry and masked-field restoration passed. Default password
+    derivation pauses the UI for about five seconds on this VM; responsive
+    progress/asynchronous work and broader physical-input/native acceptance
+    remain. Also open: a later choice of OS-keychain or password-manager backends, which the
     `CredentialSecretStore` interface allows without further changes to the
     repositories. Known limits: the old plaintext may remain in free disk space or
     backups after protecting, and a legacy `usm_users.conf` is left untouched.
