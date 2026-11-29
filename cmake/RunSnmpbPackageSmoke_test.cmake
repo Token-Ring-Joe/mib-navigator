@@ -8,8 +8,16 @@ set(source "${SNMPB_FIXTURE_DIR}/source")
 file(MAKE_DIRECTORY "${package}" "${source}")
 file(WRITE "${package}/preserve.txt" "package sentinel")
 file(WRITE "${source}/preserve.txt" "source sentinel")
-foreach(state IN ITEMS "${package}" "${package}/nested" "${SNMPB_FIXTURE_DIR}/extracted"
-                       "${source}" "${SNMPB_FIXTURE_DIR}")
+set(unsafe_states "${package}" "${package}/nested" "${SNMPB_FIXTURE_DIR}/extracted"
+                  "${source}" "${SNMPB_FIXTURE_DIR}")
+set(alias "${SNMPB_FIXTURE_DIR}/package-alias")
+file(CREATE_LINK "${package}" "${alias}" SYMBOLIC RESULT link_result)
+if(link_result STREQUAL "0")
+    list(APPEND unsafe_states "${alias}" "${alias}/not-created/nested")
+else()
+    message(STATUS "Symbolic-link case unavailable on this host: ${link_result}")
+endif()
+foreach(state IN LISTS unsafe_states)
     execute_process(COMMAND "${CMAKE_COMMAND}"
         "-DSNMPB_EXTRACT_DIR=${SNMPB_FIXTURE_DIR}/extracted"
         "-DSNMPB_SOURCE_DIR=${source}" "-DSNMPB_SMOKE_DIR=${state}"
