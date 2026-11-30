@@ -67,9 +67,9 @@ See [credential protection](credential-protection-design.md).
   keyboard/mouse tree selection, the synthetic OID/Inspector and normal File > Exit.
   Its 356-file Library includes 355 standards and one synthetic product file;
   vault bytes remain unchanged. Password submission returns in about 21 ms.
-  The largest accessibility round-trip during the post-unlock startup transition
-  is 756 ms, separate from password calculation; further startup optimization
-  remains outside these five items. Qt offscreen did not export an accessibility
+  One complete accessibility-tree poll after unlocking took 756 ms; that includes
+  traversal/RPC overhead and is not a measurement of a UI stall. The heartbeat
+  figures above measure password-calculation responsiveness. Qt offscreen did not export an accessibility
   tree, so this added workflow used a private virtual X11 display.
 - The 2,084-file source baseline is hashed and reviewed: 18 existing files
   changed and eight were added. All tracked MIB/parser data is unchanged;
