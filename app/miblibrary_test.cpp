@@ -243,6 +243,8 @@ END
     const auto verify = [&](const QByteArray &bytes, const QStringList &paths, int level, bool recursive) {
         return MibEngine::instance().validateSource(bytes, paths, level, recursive, verificationIndex);
     };
+    ok &= check(smiLoadModule("SNMPv2-SMI") != nullptr, "load a module in the live parser before Verify");
+    const auto *liveModule = smiGetModule("SNMPv2-SMI");
     const auto engineBad=verify(
         "ENGINE-BAD-MIB DEFINITIONS ::= BEGIN\nIMPORTS OBJECT-TYPE FROM SNMPv2-SMI;\nbroken OBJECT-TYPE t\nEND\n",
         {QStringLiteral(SNMPB_SOURCE_DIR "/libsmi/mibs/ietf")},
@@ -253,6 +255,9 @@ END
     ok &= check(!engineBad.diagnostics.isEmpty() && engineGood.success,
                 "engine editor validation isolates diagnostics and recovers after malformed input");
     ok &= check(smiGetFlags()==normalFlags,"engine editor validation restores parser flags");
+    ok &= check(liveModule && smiGetModule("SNMPv2-SMI") == liveModule &&
+                !smiIsLoaded("ENGINE-GOOD-MIB") && !smiIsLoaded("ENGINE-BAD-MIB"),
+                "Verify keeps the live parser and leaves temporary modules out of it");
     const QString standards = QStringLiteral(SNMPB_SOURCE_DIR "/libsmi/mibs/ietf");
     const auto hasTag = [](const MibEngineValidationResult &result, const QString &tag) {
         for (const auto &diagnostic : result.diagnostics) if (diagnostic.tag == tag) return true;

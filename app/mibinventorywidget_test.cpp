@@ -143,9 +143,14 @@ int main(int argc, char **argv)
         prepare({});
         finishDependencyCheck = std::move(completed);
     };
-    callbacks.effectivePlan = [](const MibProfileRecord &profile) {
+    quint64 libraryGeneration = 1;
+    int planBuilds = 0;
+    callbacks.libraryGeneration = [&] { return libraryGeneration; };
+    callbacks.effectivePlan = [&](const MibProfileRecord &profile) {
+        ++planBuilds;
         MibEffectivePlan plan; plan.profileId = profile.id; plan.profileName = profile.name;
         plan.profileType = profile.type; plan.explicitModules = profile.explicitModules;
+        plan.libraryGeneration = libraryGeneration;
         plan.effectiveModules = plan.explicitModules; plan.sha256 = "test-plan"; return plan;
     };
     MibCatalog fixtureCatalog;
@@ -199,6 +204,7 @@ int main(int argc, char **argv)
         ++initialPublications;
         publishedOnGuiThread = QThread::currentThread() == application.thread();
     });
+    const int beforeInitialRefresh = planBuilds;
     widget.beginInitialRefresh(1);
     widget.beginInitialRefresh(2);
     QElapsedTimer initialWait; initialWait.start();
@@ -209,6 +215,8 @@ int main(int argc, char **argv)
     ok &= check(widget.initialRefreshReady() && initialPublications == 1 &&
                 publishedOnGuiThread,
                 "stale Catalog preparation is rejected and current result publishes once on GUI thread");
+    ok &= check(planBuilds == beforeInitialRefresh,
+                "publishing the initial Catalog does not plan the active Profile on the UI thread");
     int runtimeSelectionRequests = 0;
     QObject::connect(&widget, &MibLibraryWidget::profileSelectionChanged,
                      [&runtimeSelectionRequests](const QString &, const MibEffectivePlan &) {
@@ -224,6 +232,18 @@ int main(int argc, char **argv)
                 afterActivation.profilePopulations == beforeActivation.profilePopulations &&
                 runtimeSelectionRequests == 0,
                 "Tree-MIBs-Tree-MIBs activation reuses cached models without reconciliation");
+    {
+        const auto profile = widget.currentProfile();
+        const auto prepared = callbacks.effectivePlan(profile);
+        const int beforePublication = planBuilds;
+        widget.publishPreparedProfile(profile, prepared);
+        ok &= check(planBuilds == beforePublication && runtimeSelectionRequests == 1,
+                    "prepared plan supplies both the initial Library view and runtime selection");
+        ++libraryGeneration;
+        widget.publishPreparedProfile(profile, prepared);
+        ok &= check(planBuilds == beforePublication + 1 && runtimeSelectionRequests == 2,
+                    "a prepared plan from an older Library generation is rebuilt for the current Library");
+    }
     QFile mainWindowUi(QStringLiteral(SNMPB_SOURCE_DIR "/app/mainw.ui"));
     QFile applicationSource(QStringLiteral(SNMPB_SOURCE_DIR "/app/snmpb.cpp"));
     QFile moduleSource(QStringLiteral(SNMPB_SOURCE_DIR "/app/mibmodule.cpp"));

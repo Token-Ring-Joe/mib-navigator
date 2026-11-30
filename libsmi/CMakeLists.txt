@@ -60,8 +60,7 @@ if(WIN32)
     )
 else()
     target_include_directories(snmpb_libsmi PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
-    # The generated parser declares smiparse() with an empty parameter list.
-    # C23 (the GCC 15 default) reads that as (void), so build as C17.
+    # Keep the checked-in legacy parser and scanner on the C17 dialect.
     set_target_properties(snmpb_libsmi PROPERTIES C_STANDARD 17 C_EXTENSIONS ON)
 endif()
 

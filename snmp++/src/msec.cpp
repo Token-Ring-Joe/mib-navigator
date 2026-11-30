@@ -281,7 +281,7 @@ const char *msec::get_printable() const
            "%H:%M:%S.", tmptr);
 #endif
 
-  sprintf(msec_buffer, "%.3ld", (long)m_time.tv_usec);
+  snprintf(msec_buffer, sizeof(msec_buffer), "%.3ld", (long)m_time.tv_usec);
   strcat(nc_this->m_output_buffer, msec_buffer);
 
   nc_this->m_changed = false;

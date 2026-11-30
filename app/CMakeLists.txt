@@ -1314,6 +1314,15 @@ if(BUILD_TESTING)
     # timeout. Leave enough outer margin for both launches and CMake setup.
     set_tests_properties(snmpb.launch-smoke PROPERTIES TIMEOUT 120)
 
+    add_test(NAME snmpb.persistence-recovery
+        COMMAND ${CMAKE_COMMAND}
+            -DSNMPB_EXECUTABLE=$<TARGET_FILE:snmpb>
+            -DSNMPB_QT_BIN_DIR=$<TARGET_FILE_DIR:Qt6::Core>
+            -DSNMPB_RECOVERY_DIR=${CMAKE_CURRENT_BINARY_DIR}/persistence-recovery
+            -DSNMPB_TEST_TIMEOUT_SCALE=${SNMPB_TEST_TIMEOUT_SCALE}
+            -P ${PROJECT_SOURCE_DIR}/cmake/RunSnmpbPersistenceRecovery.cmake)
+    set_tests_properties(snmpb.persistence-recovery PROPERTIES TIMEOUT 110)
+
     add_test(NAME snmpb.ui-matrix
         COMMAND ${CMAKE_COMMAND}
             -DSNMPB_EXECUTABLE=$<TARGET_FILE:snmpb>

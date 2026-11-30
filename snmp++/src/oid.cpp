@@ -209,6 +209,7 @@ const char *Oid::get_printable(const unsigned long start,
     return buffer;
 
   char *cur_ptr = buffer;
+  size_t remaining = nz;
   bool first = true;
 
   // loop through and build up a string
@@ -218,10 +219,20 @@ const char *Oid::get_printable(const unsigned long start,
     if (first)
       first = false;
     else
+    {
       *cur_ptr++ = '.';
+      --remaining;
+    }
 
     // convert data element to a string
-    cur_ptr += sprintf(cur_ptr, "%lu", smival.value.oid.ptr[index]);
+    const int written = snprintf(cur_ptr, remaining, "%lu", smival.value.oid.ptr[index]);
+    if (written < 0 || static_cast<size_t>(written) >= remaining)
+    {
+      buffer[0] = 0;
+      return buffer;
+    }
+    cur_ptr += written;
+    remaining -= written;
   }
 
   if (buffer == iv_str)
@@ -365,7 +376,7 @@ int Oid::OidToStr(const SmiOID *srcOid,
   for (unsigned long index = 0; index < srcOid->len; ++index)
   {
     // convert data element to a string
-    cur_len = sprintf(szNumber, "%lu", srcOid->ptr[index]);
+    cur_len = snprintf(szNumber, sizeof(szNumber), "%lu", srcOid->ptr[index]);
 
     // verify len is not over
     if (totLen + cur_len + 1 >= size)

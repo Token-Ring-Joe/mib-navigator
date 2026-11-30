@@ -478,7 +478,8 @@ into smaller steps, each with its own working build.
     application can never find a stale copy. A copy is checksummed, must carry its own key, and is
     vetted by the same authority check as a fresh build; any failure removes it and builds normally.
     Writes are atomic and on a background thread; the folder keeps at most 16 copies and 1 GiB.
-    `RestoreProfileRuntime` (after an Editor Verify) still forces a fresh build. Set
+    Editor Verify uses a temporary parser context and leaves the active Environment in place.
+    `RestoreProfileRuntime` still forces a fresh build when the live parser was reset. Set
     `SNMPB_DISABLE_ENVIRONMENT_CACHE=1` to turn the cache off. The collection search index
     (`mibcollectionservice`) is separate and already persisted.
 15a. **Automatic Profiles.** *Done (2026-10-31):* every `Vendor/Product` folder of the Library is a

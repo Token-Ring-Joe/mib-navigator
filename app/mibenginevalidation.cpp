@@ -6,7 +6,6 @@
 #include <QFile>
 #include <QCryptographicHash>
 #include <QSet>
-#include <cstdlib>
 #include "smi.h"
 #include <QElapsedTimer>
 #include <QDir>
@@ -69,8 +68,6 @@ MibEngineValidationResult MibEngine::validateSource(const QByteArray &content,
     timer.start();
     MibEngineValidationResult result;
     const int savedFlags = smiGetFlags();
-    const std::unique_ptr<char, decltype(&std::free)> savedPathBytes(smiGetPath(), std::free);
-    const QString savedPath = QString::fromLocal8Bit(savedPathBytes.get());
     QTemporaryDir temporary;
     if (!temporary.isValid()) {
         result.stagingError = QStringLiteral("Could not create verification workspace");
@@ -141,7 +138,20 @@ MibEngineValidationResult MibEngine::validateSource(const QByteArray &content,
                         }
                         // The current document always wins over any saved copy,
                         // and no module previously loaded for Query participates.
-                        initialize(aliases, true);
+                        struct TemporaryParser {
+                            Handle *previous = nullptr;
+                            ~TemporaryParser() { smiEndTemporaryContext(previous); }
+                        };
+                        Handle *previous = nullptr;
+                        if (smiBeginTemporaryContext(&previous) != 0) {
+                            result.stagingError = QStringLiteral("Could not initialize verification parser");
+                            return false;
+                        }
+                        const TemporaryParser parser{previous};
+                        if (smiSetPath(QDir::toNativeSeparators(aliases).toLocal8Bit().constData()) != 0) {
+                            result.stagingError = QStringLiteral("Could not set verification search path");
+                            return false;
+                        }
                         int flags = savedFlags | SMI_FLAG_ERRORS | SMI_FLAG_NODESCR;
                         if (recursive) flags |= SMI_FLAG_RECURSIVE;
                         else flags &= ~SMI_FLAG_RECURSIVE;
@@ -152,9 +162,6 @@ MibEngineValidationResult MibEngine::validateSource(const QByteArray &content,
                         const bool loaded = smiLoadModule(QDir::toNativeSeparators(path).toLocal8Bit().constData()) != nullptr;
                         collector.finish(nullptr, 0);
                         result.diagnostics.append(collector.diagnostics());
-                        initialize(savedPath, true);
-                        smiSetPath(savedPath.toLocal8Bit().constData());
-                        smiSetFlags(savedFlags);
                         return loaded;
                     }, &result.stagingError);
             }

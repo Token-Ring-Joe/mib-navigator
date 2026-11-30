@@ -25,19 +25,29 @@ inline QString communityPrefix() { return QStringLiteral("community/"); }
 inline QString usmPrefix() { return QStringLiteral("usm/"); }
 }
 
-// Replaces the secrets under `prefix` with `mine`, leaving the other repository's secrets alone.
-// `previous` receives the full set before the change so a failed file write can undo it.
-inline bool credentialStoreReplace(CredentialSecretStore &store, const QString &prefix,
-                                   const QHash<QString, QByteArray> &mine,
-                                   QHash<QString, QByteArray> *previous)
+// Publish new secrets before metadata needs them. Retain secrets for deleted
+// records until the metadata no longer references them. An interrupted cleanup
+// leaves encrypted, unreferenced entries that the next save can prune.
+template<class WriteMetadata>
+bool commitProtectedCredentials(CredentialSecretStore &store, const QString &prefix,
+                                const QHash<QString, QByteArray> &mine, WriteMetadata writeMetadata)
 {
     if (!store.isUnlocked()) return false;
-    *previous = store.secrets();
-    QHash<QString, QByteArray> merged;
-    for (auto it = previous->cbegin(); it != previous->cend(); ++it)
-        if (!it.key().startsWith(prefix)) merged.insert(it.key(), it.value());
-    for (auto it = mine.cbegin(); it != mine.cend(); ++it) merged.insert(it.key(), it.value());
-    return store.store(merged);
+    const auto previous = store.secrets();
+    auto staged = previous;
+    for (auto it = mine.cbegin(); it != mine.cend(); ++it) staged.insert(it.key(), it.value());
+    if (!store.store(staged)) return false;
+    if (!writeMetadata()) {
+        store.store(previous);
+        return false;
+    }
+
+    auto pruned = staged;
+    pruned.removeIf([&](auto it) { return it.key().startsWith(prefix) && !mine.contains(it.key()); });
+    // The metadata is already committed. Report that outcome even if pruning
+    // fails, so the service does not keep advertising deleted credentials.
+    if (pruned.size() != staged.size()) store.store(pruned);
+    return true;
 }
 
 #endif

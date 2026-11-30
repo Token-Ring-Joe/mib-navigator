@@ -386,6 +386,12 @@ extern int smiInit(const char *tag);
 
 extern void smiExit(void);
 
+/* Use only between parses, under the caller's libsmi serialization lock.
+ * End restores the previous context, which remains owned by its caller. */
+struct Handle;
+extern int smiBeginTemporaryContext(struct Handle **previous);
+extern void smiEndTemporaryContext(struct Handle *previous);
+
 extern void smiSetErrorLevel(int level);
 
 extern int smiGetFlags(void);

@@ -550,6 +550,7 @@ char *smiValueAsString(SmiValue *smiValue,
 		}
 	    }
 	    break;
+	case SMI_LANGUAGE_UNKNOWN:
 	case SMI_LANGUAGE_YANG:
 	    /* xxx we need to handle UTF8 and what do we do about
 	       octet strings that contain true binary data? */
@@ -745,12 +746,12 @@ int smiInit(const char *tag)
 	    smiAsprintf(&pp, "%s%s", smiHandle->path, p);
 	    smiFree(smiHandle->path);
 	    smiHandle->path = pp;
-	} else if (p[strlen(p)-1] == PATH_SEPARATOR) {
+	} else if (*p && p[strlen(p)-1] == PATH_SEPARATOR) {
 	    smiAsprintf(&pp, "%s%s", p, smiHandle->path);
 	    smiFree(smiHandle->path);
 	    smiHandle->path = pp;
 	} else {
-	    smiHandle->path = smiStrdup(p);
+	    smiSetPath(p);
 	}
     }
     
@@ -783,6 +784,24 @@ void smiExit()
     
     smiHandle = NULL;
     return;
+}
+
+int smiBeginTemporaryContext(Handle **previous)
+{
+    *previous = smiHandle;
+    /* A null tag creates a fresh handle without loading config files. */
+    if (smiInit(NULL) != 0) {
+        smiExit();
+        smiHandle = *previous;
+        return -1;
+    }
+    return 0;
+}
+
+void smiEndTemporaryContext(Handle *previous)
+{
+    smiExit();
+    smiHandle = previous;
 }
 
 char *smiGetPath()
@@ -862,7 +881,7 @@ int smiReadConfig(const char *filename, const char *tag)
 			smiFree(smiHandle->path);
 			smiHandle->path = s;
 		    } else {
-			smiHandle->path = smiStrdup(arg);
+			smiSetPath(arg);
 		    }
 		}
 	    } else if (!strcmp(cmd, "cache")) {

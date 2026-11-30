@@ -66,10 +66,13 @@ password is an optional setting. No OS keychain or third-party manager backend i
   password-manager backend only has to implement it.
 - Keys are `community/<id>/read|write` and `usm/<id>/auth|priv`. Each repository replaces only
   its own prefix.
-- With a store attached, a repository writes the vault first and then its file with blank
-  secret fields and a `protected` marker. If the file write fails, the vault contents are put
-  back. A protected file read while the store is locked, or whose secrets are missing, is an
-  error, never a blank credential. A locked store refuses saves.
+- A protected save stages secrets in the vault, then commits metadata with blank secret
+  fields and a `protected` marker. Secrets for deleted records stay available until the
+  metadata stops referencing them. If cleanup is interrupted, the encrypted entries stay
+  unreferenced until the next successful save of that repository. If the metadata write
+  fails, the repository attempts to restore the old vault. The two files do not form one
+  atomic transaction. An interrupted edit can expose a new secret alongside older metadata.
+  Locked stores refuse saves and missing secrets are reported as errors.
 - `CredentialProtection` ([credentialprotection.h](https://github.com/Token-Ring-Joe/mib-navigator/blob/88647fa082b21f5601015d12336df88999d8e5a3/app/credentialprotection.h)) turns
   protection on, off, changes the password and unlocks. Turning on creates the vault, rewrites
   both files without secrets, and on failure restores the plain files and removes the new

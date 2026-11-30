@@ -129,7 +129,7 @@ void LogEntry::init(void)
 	add_string(": ");
 
 	char buf[20];
-	sprintf(buf, "(%X)", get_level());
+	snprintf(buf, sizeof(buf), "(%X)", get_level());
 	add_string(buf);
 
 	switch (type & LOG_CLASS_MASK) {
@@ -203,7 +203,7 @@ LogEntry& LogEntry::operator+=(const long l)
 bool LogEntry::add_integer(long l)
 {
 	char buf[40];
-	sprintf(buf, "%ld", l);
+	snprintf(buf, sizeof(buf), "%ld", l);
 	return add_string(buf);
 }
 

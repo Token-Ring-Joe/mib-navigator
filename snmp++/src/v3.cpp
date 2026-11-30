@@ -307,8 +307,11 @@ int saveBootCounter(const char *fileName,
   int len = engineId.len();
   FILE *file_in, *file_out;
 
-  tmpFileName[0] = 0;
-  sprintf(tmpFileName, "%s.tmp",fileName);
+  if (!fileName)
+    return SNMPv3_FILECREATE_ERROR;
+  const int path_length = snprintf(tmpFileName, sizeof(tmpFileName), "%s.tmp", fileName);
+  if (path_length < 0 || static_cast<size_t>(path_length) >= sizeof(tmpFileName))
+    return SNMPv3_FILECREATE_ERROR;
   if (len > MAXLENGTH_ENGINEID)
   {
     LOG_BEGIN(loggerModuleName, ERROR_LOG | 3);
@@ -374,7 +377,7 @@ int saveBootCounter(const char *fileName,
 
           continue;
         }
-        sprintf(line,"%s%i\n", encoded, boot);
+        snprintf(line, sizeof(line), "%s%u\n", encoded, boot);
         fputs(line, file_out);
         found = true;
         continue;
@@ -383,7 +386,7 @@ int saveBootCounter(const char *fileName,
     }
     if (!found)
     {
-      sprintf(line, "%s%i\n", encoded, boot);
+      snprintf(line, sizeof(line), "%s%u\n", encoded, boot);
       fputs(line, file_out);
     }
     fclose(file_in);

@@ -85,7 +85,7 @@ public:
     QStringList availableModuleNames() const;
     MibCatalog dependencyCatalog() const;
     void selectProfile(const QString &id);
-    void publishPreparedProfile(const QString &id, const MibEffectivePlan &plan);
+    void publishPreparedProfile(const MibProfileRecord &preparedProfile, const MibEffectivePlan &plan);
     void beginInitialRefresh(quint64 generation);
     bool initialRefreshReady() const { return initialReady; }
     // Names of the profiles whose environment contains a module (shown in the collection view).
@@ -128,6 +128,9 @@ private:
     void rescanCollection();
     bool restoringColumns = false;
     mutable QHash<QString, MibEffectivePlan> planCache;
+    bool waitingForInitialPlan = false;
+    QString planCacheKey(const MibProfileRecord &profile) const;
+    void cachePlan(const QString &key, const MibEffectivePlan &plan) const;
     void requiredDependencyMenu(const QPoint &position);
     void afterProfileChoice(const QString &profileId);
     void updateProviders();

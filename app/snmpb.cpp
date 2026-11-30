@@ -1548,7 +1548,8 @@ void Snmpb::StartDeferredInitialization()
                 [context, generation, profile, dependencySnapshot]() mutable {
                 // The same planning as every later activation (see MibPlanForProfile).
                 const MibEffectivePlan plan = MibPlanForProfile(profile, dependencySnapshot);
-                QMetaObject::invokeMethod(context, [context, generation, profile, plan]() {
+                const QString libraryRoot = dependencySnapshot.libraryRoot();
+                QMetaObject::invokeMethod(context, [context, generation, profile, plan, libraryRoot]() {
                     if (!context || !context->startup ||
                         !context->startup->accepts(generation)) return;
                     DiagnosticLogger::log("Startup", QObject::tr(
@@ -1558,7 +1559,13 @@ void Snmpb::StartDeferredInitialization()
                         .arg(plan.runtimeFiles.size()));
                     context->startup->advance(generation, StartupState::EnvironmentBuilding,
                                               QObject::tr("Environment: Building…"));
-                    context->mibLibrary->publishPreparedProfile(profile.id, plan);
+                    const auto active = context->mibLibrary->currentProfile();
+                    if (active.id != profile.id ||
+                        context->modules->DependencyIndex()->libraryRoot() != libraryRoot) {
+                        context->mibLibrary->selectProfile(active.id);
+                        return;
+                    }
+                    context->mibLibrary->publishPreparedProfile(profile, plan);
                 }, Qt::QueuedConnection);
             });
         }, Qt::QueuedConnection);

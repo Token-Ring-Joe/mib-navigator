@@ -845,14 +845,17 @@ bool MibModule::VerifyEditorSource(const QByteArray &content,
             }
             editorVerificationRunning = false;
             // A user can select another profile or save a file during verification.
-            // Apply deferred discovery before restoring the latest requested plan.
+            // Apply deferred discovery before submitting any pending selection.
+            // Verification keeps the live parser intact.
             const bool refresh = deferredLibraryRefresh;
+            const bool runtimeRequested = deferredRuntimeRequest;
             deferredLibraryRefresh = false;
             deferredRuntimeRequest = false;
             if (refresh) {
                 RescanPath();
             }
-            RestoreProfileRuntime();
+            if (refresh) RestoreProfileRuntime();
+            else if (runtimeRequested) ApplyProfileRuntime(latestRequestedPlan);
             emit editorVerificationFinished(result, count);
         }, Qt::QueuedConnection);
     });
@@ -866,7 +869,7 @@ void MibModule::RestoreProfileRuntime()
     // would silently undo the user's more recent selection.
     MibEffectivePlan restorePlan = !latestRequestedPlan.sha256.isEmpty()
         ? latestRequestedPlan : activeProfilePlan;
-    // Restoring after an Editor Verify must re-parse (it exists to restore the parser), so it
+    // Restoring after a parser reset must re-parse, so it
     // never reads the saved-Environment cache; the fresh result still refreshes the saved copy.
     restorePlan.bypassEnvironmentDiskCache = true;
     if(environmentManager&&!restorePlan.sha256.isEmpty()){requestedPlans.insert(restorePlan.profileId,restorePlan);

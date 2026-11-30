@@ -27,6 +27,7 @@
 #include <ctype.h>
 #include <time.h>
 #include <limits.h>
+#include <stdint.h>
 
 #if defined(_MSC_VER)
 #include <malloc.h>
@@ -63,6 +64,18 @@ static int	   impliedFlag;
 static SmiNodekind variationkind;
 static SmiBasetype defaultBasetype;
 static int	   indexFlag;
+
+/* Release an unattached numeric restriction whose base type was rejected. */
+static void
+freeRanges(List *list)
+{
+    while (list) {
+        List *next = list->nextPtr;
+        smiFree(list->ptr);
+        smiFree(list);
+        list = next;
+    }
+}
 
 /*
  * Values for the indexFlag variable
@@ -1657,6 +1670,7 @@ module:			moduleName
 				 * this aborts parsing the whole file,
 				 * not only the current module.
 				 */
+				smiFree($1);
 				YYABORT;
 			    }
 			}
@@ -2151,7 +2165,7 @@ typeDeclaration:	typeName
 				}
 				setTypeLine($4, thisParserPtr->firstStatementLine,
 					    thisParserPtr);
-				setTypeName($4, $1);
+				$4 = setTypeName($4, $1);
 				$$ = 0;
 			    } else {
 				$$ = 0;
@@ -2242,7 +2256,6 @@ typeDeclaration:	typeName
 					((Range *)$4->listPtr->ptr)->export.maxValue.value.unsigned32 = 4294967295U;
 				    }
 				} else if (!strcmp($1, "NetworkAddress")) {
-				    setTypeName($4, smiStrdup("NetworkAddress"));
 				    $4->export.basetype = SMI_BASETYPE_OCTETSTRING;
 				    setTypeParent($4, findTypeByModuleAndName(
 					                   thisModulePtr,
@@ -2294,6 +2307,7 @@ typeDeclaration:	typeName
 				    setTypeParent($4, smiHandle->typeInteger64Ptr);
 				}
 			    }
+			    smiFree($1);
 			}
 	;
 
@@ -3432,7 +3446,7 @@ Error:                  LOWERCASE_IDENTIFIER '(' NUMBER ')'
                             objectPtr = smiMalloc(sizeof(Object));
                             objectPtr->export.name = $1;
                             objectPtr->export.oidlen = 1;
-                            objectPtr->export.oid = (void *)$3;
+                            objectPtr->export.oid = (SmiSubid *)(uintptr_t)$3;
 			    $$ = objectPtr;
 			}
         ;
@@ -3711,7 +3725,7 @@ CategoryID:		LOWERCASE_IDENTIFIER
                                 objectPtr = smiMalloc(sizeof(Object));
                                 objectPtr->export.name = $1;
                                 objectPtr->export.oidlen = 1;
-                                objectPtr->export.oid = (void *)$3;
+                                objectPtr->export.oid = (SmiSubid *)(uintptr_t)$3;
                                 $$ = objectPtr;
                             }
 			}
@@ -4549,6 +4563,7 @@ ApplicationSyntax:	IPADDRESS anySubType
 			    if (! parentPtr) {
 				smiPrintError(thisParserPtr, ERR_UNKNOWN_TYPE,
 					      "Gauge32");
+				freeRanges($2);
 				$$ = NULL;
 			    } else {
 				$$ = duplicateType(parentPtr, 0,
@@ -4700,6 +4715,7 @@ ApplicationSyntax:	IPADDRESS anySubType
 			    if (! parentPtr) {
 				smiPrintError(thisParserPtr, ERR_UNKNOWN_TYPE,
 					      "Opaque");
+				freeRanges($2);
 				$$ = NULL;
 			    } else {
 				if (thisModulePtr->export.language ==
@@ -4855,6 +4871,7 @@ ApplicationSyntax:	IPADDRESS anySubType
 			    if (! parentPtr) {
 				smiPrintError(thisParserPtr, ERR_UNKNOWN_TYPE,
 					      "Integer64");
+				freeRanges($2);
 				$$ = NULL;
 			    } else {
 				$$ = duplicateType(parentPtr, 0,
@@ -4918,6 +4935,7 @@ ApplicationSyntax:	IPADDRESS anySubType
 			    if (! parentPtr) {
 				smiPrintError(thisParserPtr, ERR_UNKNOWN_TYPE,
 					      "Unsigned64");
+				freeRanges($2);
 				$$ = NULL;
 			    } else {
 				$$ = duplicateType(parentPtr, 0,

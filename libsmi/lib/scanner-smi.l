@@ -73,8 +73,7 @@ static int lexDepth = 0;
 
  
 int
-smiEnterLexRecursion(file)
-    FILE *file;
+smiEnterLexRecursion(FILE *file)
 {
     if (lexDepth >= MAX_LEX_DEPTH) {
 	return (-1);

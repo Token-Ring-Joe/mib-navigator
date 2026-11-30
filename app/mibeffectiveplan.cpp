@@ -295,6 +295,12 @@ MibEffectivePlan MibEffectivePlanResolver::resolve(const MibProfileRecord &profi
             ? sortedUnique(MibProfileDefinitions::standardsModules())
             : sortedUnique(profile.explicitModules);
     const QSet<QString> explicitSet(plan.explicitModules.cbegin(), plan.explicitModules.cend());
+    QHash<QString, QList<const MibProfileMember *>> membersByIdentity;
+    for (const auto &member : profile.members) {
+        const QSet<QString> identities(member.identities.cbegin(), member.identities.cend());
+        for (const QString &identity : identities)
+            membersByIdentity[identity].append(&member);
+    }
     QMap<QString, MibEffectivePlanMember> resolved;
     QStringList pending = plan.explicitModules;
     if (exactProfile) plan.missingModules.append(profile.unresolvedLegacyModules);
@@ -313,11 +319,10 @@ MibEffectivePlan MibEffectivePlanResolver::resolve(const MibProfileRecord &profi
             ? MibPlanMembershipReason::Explicit : MibPlanMembershipReason::Dependency;
         QList<MibIndexedProvider> choices = library.providersFor(identity);
         QList<MibIndexedProvider> selected;
-        for (const auto &member : profile.members) {
-            if (!member.identities.contains(identity)) continue;
+        for (const auto *member : membersByIdentity.value(identity)) {
             for (const auto &choice : choices)
-                if (samePath(choice.canonicalPath, member.canonicalPath) &&
-                    choice.sha256 == member.sha256) selected.append(choice);
+                if (samePath(choice.canonicalPath, member->canonicalPath) &&
+                    choice.sha256 == member->sha256) selected.append(choice);
         }
         choices = selected;
         if (choices.isEmpty()) {
@@ -388,27 +393,34 @@ MibEffectivePlan MibEffectivePlanResolver::resolve(const MibProfileRecord &profi
     plan.cycles = sortedUnique(plan.cycles);
     plan.initialLoadOrder.removeDuplicates();
 
+    QHash<QString, int> loadPositions;
+    for (int i = 0; i < plan.initialLoadOrder.size(); ++i)
+        loadPositions.insert(plan.initialLoadOrder.at(i), i);
+    QHash<QString, QStringList> importers;
+    for (const auto &candidate : std::as_const(plan.members))
+        for (const QString &imported : candidate.imports)
+            importers[imported].append(candidate.identity);
+
     QList<MibProfileMember> profileFiles = profile.members;
+    for (auto &file : profileFiles) file.canonicalPath = canonicalPath(file.canonicalPath);
     std::sort(profileFiles.begin(), profileFiles.end(), [](const auto &a, const auto &b) {
-        const QString left = canonicalPath(a.canonicalPath), right = canonicalPath(b.canonicalPath);
-        const int insensitive = QString::compare(left, right, Qt::CaseInsensitive);
+        const int insensitive = QString::compare(a.canonicalPath, b.canonicalPath, Qt::CaseInsensitive);
         return insensitive != 0 ? insensitive < 0
-                                : QString::compare(left, right, Qt::CaseSensitive) < 0;
+                                : QString::compare(a.canonicalPath, b.canonicalPath, Qt::CaseSensitive) < 0;
     });
     for (const auto &profileFile : std::as_const(profileFiles)) {
         MibEffectivePlanFile file;
-        file.canonicalPath = canonicalPath(profileFile.canonicalPath);
+        file.canonicalPath = profileFile.canonicalPath;
         file.sha256 = profileFile.sha256;
         file.identities = sortedUnique(profileFile.identities);
         file.origin = profileFile.reason == MibProfileMemberReason::Dependency
             ? MibEffectivePlanFileOrigin::Dependency : MibEffectivePlanFileOrigin::Root;
         for (const QString &identity : std::as_const(file.identities)) {
-            const int position = plan.initialLoadOrder.indexOf(identity);
+            const int position = loadPositions.value(identity, -1);
             if (position >= 0 && (file.loadOrder < 0 || position < file.loadOrder))
                 file.loadOrder = position;
             file.aliases.append({identity, QString(), file.canonicalPath, file.sha256});
-            for (const auto &candidate : std::as_const(plan.members))
-                if (candidate.imports.contains(identity)) file.requiredBy.append(candidate.identity);
+            file.requiredBy.append(importers.value(identity));
         }
         file.requiredBy = sortedUnique(file.requiredBy);
         if (!QFileInfo(file.canonicalPath).isFile())
@@ -594,12 +606,17 @@ MibEffectivePlan MibEffectiveRuntimePlanResolver::resolve(
     std::sort(records.begin(), records.end(), [&key](const auto &a, const auto &b) {
         return key(a.canonicalPath) < key(b.canonicalPath);
     });
-    const auto recordFor = [&records, &key](const QString &path, const QString &hash)
+    // Store addresses only after the list is sorted and keep it immutable for
+    // the rest of the resolve. Preserve the first match for an aliased path.
+    QHash<QPair<QString, QString>, const MibDependencyFileRecord *> recordByPathAndHash;
+    recordByPathAndHash.reserve(records.size());
+    for (const auto &record : std::as_const(records)) {
+        const auto lookup = qMakePair(key(record.canonicalPath), record.sha256);
+        if (!recordByPathAndHash.contains(lookup)) recordByPathAndHash.insert(lookup, &record);
+    }
+    const auto recordFor = [&recordByPathAndHash, &key](const QString &path, const QString &hash)
         -> const MibDependencyFileRecord * {
-        const QString wanted = key(path);
-        for (const auto &record : records)
-            if (key(record.canonicalPath) == wanted && record.sha256 == hash) return &record;
-        return nullptr;
+        return recordByPathAndHash.value(qMakePair(key(path), hash), nullptr);
     };
 
     // Read only conflicting providers, once per resolve. Strings and comments are tokens,

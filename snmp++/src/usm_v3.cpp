@@ -3144,10 +3144,17 @@ int USMTimeTable::check_time(const OctetStr &engine_id,
   if (unsignedCharCompare(table[0].engine_id, table[0].engine_id_len,
                           engine_id.data(), engine_id.len()))
   {
+    /* Use both directions of the unsigned difference to preserve the
+       local clock offset arithmetic across wraparound. */
+    const unsigned long local_time = SAFE_ULONG_CAST(now) + table[0].time_diff;
+    const unsigned long received_time = SAFE_ULONG_CAST(engine_time);
+    const bool outside_window = (local_time - received_time > 150) &&
+                                (received_time - local_time > 150);
+
     /* Entry found, we are authoritative */
     if ((table[0].engine_boots == 2147483647) ||
         (table[0].engine_boots != engine_boots) ||
-        (labs(SAFE_ULONG_CAST(now) + table[0].time_diff - engine_time) > 150))
+        outside_window)
     {
       LOG_BEGIN(loggerModuleName, DEBUG_LOG | 9);
       LOG("USMTimeTable: Check time failed, authoritative (id) (boot) (time)");
@@ -3575,7 +3582,9 @@ int USMUserNameTable::save_to_file(const char *name, AuthPriv *ap)
   LOG(name);
   LOG_END;
 
-  sprintf(tmp_file_name, "%s.tmp", name);
+  const int path_length = snprintf(tmp_file_name, sizeof(tmp_file_name), "%s.tmp", name);
+  if (path_length < 0 || static_cast<size_t>(path_length) >= sizeof(tmp_file_name))
+    return SNMPv3_USM_FILECREATE_ERROR;
   file_out = fopen(tmp_file_name, "w");
   if (!file_out)
   {
@@ -3635,8 +3644,7 @@ int USMUserNameTable::save_to_file(const char *name, AuthPriv *ap)
       {
 	const Auth *a = ap->get_auth(table[i].usmUserAuthProtocol);
 	if (!a) { failed = true; break; }
-	sprintf(encoded, "%s\n", a->get_id_string());
-	if (fwrite(encoded, strlen(a->get_id_string()) + 1, 1, file_out) != 1)
+	if (fprintf(file_out, "%s\n", a->get_id_string()) < 0)
 	{ failed = true; break; }
       }
 
@@ -3649,8 +3657,7 @@ int USMUserNameTable::save_to_file(const char *name, AuthPriv *ap)
       {
 	const Priv *p = ap->get_priv(table[i].usmUserPrivProtocol);
 	if (!p) { failed = true; break; }
-	sprintf(encoded, "%s\n", p->get_id_string());
-	if (fwrite(encoded, strlen(p->get_id_string()) + 1, 1, file_out) != 1)
+	if (fprintf(file_out, "%s\n", p->get_id_string()) < 0)
 	{ failed = true; break; }
       }
     }
@@ -4336,7 +4343,9 @@ int USMUserTable::save_to_file(const char *name, AuthPriv *ap)
   LOG(name);
   LOG_END;
 
-  sprintf(tmp_file_name, "%s.tmp", name);
+  const int path_length = snprintf(tmp_file_name, sizeof(tmp_file_name), "%s.tmp", name);
+  if (path_length < 0 || static_cast<size_t>(path_length) >= sizeof(tmp_file_name))
+    return SNMPv3_USM_FILECREATE_ERROR;
   file_out = fopen(tmp_file_name, "w");
   if (!file_out)
   {
@@ -4403,8 +4412,7 @@ int USMUserTable::save_to_file(const char *name, AuthPriv *ap)
       {
 	const Auth *a = ap->get_auth(table[i].usmUserAuthProtocol);
 	if (!a) { failed = true; break; }
-	sprintf(encoded, "%s\n", a->get_id_string());
-	if (fwrite(encoded, strlen(a->get_id_string()) + 1, 1, file_out) != 1)
+	if (fprintf(file_out, "%s\n", a->get_id_string()) < 0)
 	{ failed = true; break; }
       }
 
@@ -4417,8 +4425,7 @@ int USMUserTable::save_to_file(const char *name, AuthPriv *ap)
       {
 	const Priv *p = ap->get_priv(table[i].usmUserPrivProtocol);
 	if (!p) { failed = true; break; }
-	sprintf(encoded, "%s\n", p->get_id_string());
-	if (fwrite(encoded, strlen(p->get_id_string()) + 1, 1, file_out) != 1)
+	if (fprintf(file_out, "%s\n", p->get_id_string()) < 0)
 	{ failed = true; break; }
       }
     }

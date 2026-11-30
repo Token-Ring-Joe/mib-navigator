@@ -39,7 +39,7 @@
 
 #ifdef BACKEND_SMI
 #include "scanner-smi.h"
-extern int smiparse();
+#include "parser-smi.h"
 #endif
 
 #ifdef BACKEND_SMING
@@ -4680,7 +4680,7 @@ Module *loadModule(const char *modulename, Parser *parserPtr)
 	}
 	smiDepth++;
 	parser.line			= 1;
-	smiparse((void *)&parser);
+	smiparse(&parser);
 #if 0
 	/*
 	 * These nodes seem to be referenced in certain situations and

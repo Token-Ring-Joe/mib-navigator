@@ -76,17 +76,13 @@ bool CommunityCredentialRepository::save(
     const QList<CommunityCredentialRecord> &records) const
 {
     if (!secretStore) return writeFile(records, false);
-    // Secrets go to the store first; if the file then cannot be written the store is put back,
-    // so the two never describe different credentials.
-    QHash<QString, QByteArray> mine, previous;
+    QHash<QString, QByteArray> mine;
     for (const auto &r : records) {
         mine.insert(CredentialSecretKeys::community(r.identity.credentialId, QStringLiteral("read")), r.readCommunity.bytes());
         mine.insert(CredentialSecretKeys::community(r.identity.credentialId, QStringLiteral("write")), r.writeCommunity.bytes());
     }
-    if (!credentialStoreReplace(*secretStore, CredentialSecretKeys::communityPrefix(), mine, &previous)) return false;
-    if (writeFile(records, true)) return true;
-    secretStore->store(previous);
-    return false;
+    return commitProtectedCredentials(*secretStore, CredentialSecretKeys::communityPrefix(), mine,
+                                      [&] { return writeFile(records, true); });
 }
 
 bool CommunityCredentialRepository::writeFile(

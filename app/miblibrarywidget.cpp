@@ -872,6 +872,7 @@ void MibLibraryWidget::beginInitialRefresh(quint64 generation)
 {
     if (initialReady) { emit initialRefreshFinished(0, 0); return; }
     initialGeneration = generation;
+    waitingForInitialPlan = bool(callbacks.libraryGeneration);
     const QList<MibModuleRecord> localRecords = callbacks.localInventory
         ? callbacks.localInventory() : QList<MibModuleRecord>{};
     const MibLibraryService librarySnapshot = library;
@@ -1194,7 +1195,7 @@ MibProfileRecord MibLibraryWidget::currentProfile() const
 void MibLibraryWidget::refreshActiveProfile()
 {
     const auto profile = currentProfile();
-    if (!profile.id.isEmpty()) publishPreparedProfile(profile.id, planFor(profile));
+    if (!profile.id.isEmpty()) publishPreparedProfile(profile, planFor(profile));
 }
 
 bool MibLibraryWidget::applyAutomaticProfiles()
@@ -1218,14 +1219,26 @@ void MibLibraryWidget::reloadProfiles()
     if (!error.isEmpty()) setStatusText(error);
 }
 
-void MibLibraryWidget::publishPreparedProfile(const QString &id,
-                                              const MibEffectivePlan &plan)
+void MibLibraryWidget::publishPreparedProfile(const MibProfileRecord &preparedProfile,
+                                              const MibEffectivePlan &preparedPlan)
 {
+    const QString &id = preparedProfile.id;
     const int index = profileCombo->findData(id);
     if (index < 0) return;
-    QSettings().setValue("mib-library/current-profile", id);
     const MibProfileRecord *profile = profiles.find(id);
     if (!profile) return;
+    QSettings().setValue("mib-library/current-profile", id);
+    waitingForInitialPlan = false;
+    MibEffectivePlan plan = preparedPlan;
+    if (callbacks.libraryGeneration) {
+        const auto cacheKey = planCacheKey(*profile);
+        if (preparedPlan.libraryGeneration == callbacks.libraryGeneration() &&
+            cacheKey == planCacheKey(preparedProfile)) {
+            cachePlan(cacheKey, preparedPlan);
+        } else {
+            plan = planFor(*profile);
+        }
+    }
     if (profileCombo->currentData().toString() == id) {
         const bool editable = profile->type == MibProfileType::Custom;
         renameProfileButton->setEnabled(editable); deleteProfileButton->setEnabled(editable);
@@ -1284,6 +1297,9 @@ void MibLibraryWidget::applyScope()
     if (scope != QLatin1String("@all")) {
         profile = profiles.find(scope == QLatin1String("@active") ? currentProfile().id : scope);
         if (profile) {
+            // Initial rows already say Loading. Leave them that way until
+            // startup publishes the asynchronously prepared active plan.
+            if (waitingForInitialPlan && profile->id == currentProfile().id) return;
             plan = planFor(*profile);
             viewPlan = plan; viewProfileName = profile->name; viewProfileId = profile->id;
             const QStringList effective = callbacks.effectivePlan ? plan.effectiveModules : profile->explicitModules;
@@ -1984,7 +2000,7 @@ QString MibLibraryWidget::profileGuidanceText(const MibProfileRecord &profile) c
 void MibLibraryWidget::selectProfile(const QString &id)
 {
     const auto *profile = profiles.find(id);
-    if (profile) publishPreparedProfile(id, planFor(*profile));
+    if (profile) publishPreparedProfile(*profile, planFor(*profile));
 }
 
 void MibLibraryWidget::profileChanged()
@@ -2005,11 +2021,8 @@ void MibLibraryWidget::profileChanged()
     updateSelectionUi();
 }
 
-MibEffectivePlan MibLibraryWidget::planFor(const MibProfileRecord &profile) const
+QString MibLibraryWidget::planCacheKey(const MibProfileRecord &profile) const
 {
-    if (!callbacks.effectivePlan) return {};
-    // Without a way to tell when the indexed files change, a cached plan could be stale.
-    if (!callbacks.libraryGeneration) return callbacks.effectivePlan(profile);
     // Planning a large profile takes seconds, and one screen update asks for the same plan many
     // times. A plan only changes when the profile, the indexed files, or the Library folder change,
     // so those three make up the key.
@@ -2024,14 +2037,26 @@ MibEffectivePlan MibLibraryWidget::planFor(const MibProfileRecord &profile) cons
     for (const auto &member : profile.roots) key << "r" << member.canonicalPath << member.sha256 << member.identities.join(',');
     for (const auto &scope : profile.orderedScopes) key << "s" << scope.id << scope.canonicalPath;
     for (const auto &folder : profile.folders) key << "f" << folder.canonicalPath << folder.excludedFiles.join('|');
-    const QString cacheKey = key.join(QChar(0x1f));
+    return key.join(QChar(0x1f));
+}
+
+void MibLibraryWidget::cachePlan(const QString &key, const MibEffectivePlan &plan) const
+{
+    if (!planCache.contains(key) && planCache.size() >= 24) planCache.clear();
+    planCache.insert(key, plan);
+}
+
+MibEffectivePlan MibLibraryWidget::planFor(const MibProfileRecord &profile) const
+{
+    if (!callbacks.effectivePlan) return {};
+    if (!callbacks.libraryGeneration) return callbacks.effectivePlan(profile);
+    const QString cacheKey = planCacheKey(profile);
     if (const auto found = planCache.constFind(cacheKey); found != planCache.cend()) return *found;
     QElapsedTimer timer; timer.start();
     MibEffectivePlan plan = callbacks.effectivePlan(profile);
     DiagnosticLogger::log("MIB", QStringLiteral("plan profile=%1 modules=%2 ms=%3")
         .arg(profile.id).arg(plan.effectiveModules.size()).arg(timer.elapsed()));
-    if (planCache.size() >= 24) planCache.clear();
-    planCache.insert(cacheKey, plan);
+    cachePlan(cacheKey, plan);
     return plan;
 }
 

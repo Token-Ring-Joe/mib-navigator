@@ -24,7 +24,7 @@
 
 
 
-extern int smiparse();
+extern int smiparse(Parser *parserPtr);
 
 
 

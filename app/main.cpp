@@ -33,6 +33,8 @@
 #include <QDir>
 #include <QFile>
 #include <QSettings>
+#include <QLockFile>
+#include <QSaveFile>
 #include <atomic>
 #include <cstdlib>
 #include <QTextStream>
@@ -144,6 +146,7 @@ int main( int argc, char ** argv )
     QString smoke_edit_from;
     QString smoke_edit_to;
     QString startup_close_state;
+    QString persistence_smoke;
     for (int i = 1; i < argc; ++i)
     {
         const QString argument = QString::fromLocal8Bit(argv[i]);
@@ -161,6 +164,10 @@ int main( int argc, char ** argv )
             smoke_dependency_check = true;
         }
         else if (argument == "--smoke-macros") { smoke_macros = true; }
+        else if (argument == "--smoke-persistence" && i + 1 < argc)
+        {
+            persistence_smoke = QString::fromLocal8Bit(argv[++i]);
+        }
         else if (argument == "--smoke-network")
         {
             smoke_network = true;   // real SNMP session; only ever pointed at a loopback test agent
@@ -202,6 +209,10 @@ int main( int argc, char ** argv )
             startup_close_state = QString::fromLocal8Bit(argv[++i]);
         }
     }
+
+    if (!persistence_smoke.isEmpty() &&
+        (!launch_smoke_test || smoke_config_dir.isEmpty() || smoke_network ||
+         (persistence_smoke != "interrupt" && persistence_smoke != "recover"))) return 2;
 
     // The dead-port, Log and Detect checks run once, in the main live scenario; the Walk and
     // single-request scenarios skip them so the suite does not wait for the same timeouts again.
@@ -652,6 +663,82 @@ int main( int argc, char ** argv )
                 smoke_log.close(); app.exit(passed ? 0 : 1); return;
             }
             QSettings settings;
+            if (!persistence_smoke.isEmpty()) {
+                auto *macros = snmpb.findChild<QueryMacroService *>("QueryMacroService");
+                auto *watches = snmpb.findChild<WatchService *>();
+                auto *profiles = snmpb.MibLibraryObj()->profileService();
+                auto *communities = snmpb.CommunityCredentials();
+                if (!macros || !watches || !profiles || !communities) { app.exit(1); return; }
+                const QDir state(QCoreApplication::instance()->property("snmpb.isolatedStateRoot").toString());
+                const QString watchPath = state.filePath("watches-v1.json");
+                if (persistence_smoke == "interrupt") {
+                    const QString macroId = macros->create();
+                    QueryMacroEntry entry;
+                    entry.id = QueryMacroNewId();
+                    entry.oid = "1.3.6.1.2.1.1.3.0";
+                    WatchSpec watch;
+                    watch.target = "127.0.0.1:1";
+                    watch.credentialKey = "community:recovery-fixture:v2c";
+                    watch.oid = entry.oid;
+                    watch.intervalSeconds = 17;
+                    CommunityCredentialRecord credential;
+                    credential.displayName = "Recovery fixture";
+                    credential.readCommunity = CredentialSecret("disposable-recovery-community");
+                    check(!macroId.isEmpty() && macros->rename(macroId, "Saved before interruption") &&
+                              macros->putEntry(macroId, entry) && macros->save(),
+                          "macro was committed");
+                    watches->add(watch, true);
+                    check(watches->ids().size() == 1 && watches->persistenceError().isEmpty(),
+                          "watch was committed");
+                    const QString profileId = profiles->create("Recovery fixture profile");
+                    const QString credentialId = communities->create(credential);
+                    check(!profileId.isEmpty() && !credentialId.isEmpty(), "profile and credential were committed");
+                    settings.setValue("smoke/recovery-profile", profileId);
+                    settings.setValue("smoke/recovery-credential", credentialId);
+                    settings.sync();
+                    check(settings.status() == QSettings::NoError, "settings were committed");
+                    QLockFile macroLock(macros->path() + ".lock");
+                    QLockFile watchLock(watchPath + ".lock");
+                    QSaveFile pendingMacro(macros->path());
+                    QSaveFile pendingWatch(watchPath);
+                    QSaveFile pendingProfile(state.filePath("mibs/profiles-v1.json"));
+                    check(macroLock.tryLock(0) && watchLock.tryLock(0), "write locks are held at interruption");
+                    for (QSaveFile *file : {&pendingMacro, &pendingWatch, &pendingProfile}) {
+                        check(QFileInfo::exists(file->fileName()) && file->open(QIODevice::WriteOnly) &&
+                                  file->write("{incomplete") == 11 && file->flush(),
+                              "replacement is staged but not committed");
+                    }
+                    if (passed) {
+                        smoke_output << "persistence-smoke: interrupting before commit" << Qt::endl;
+                        std::_Exit(86);
+                    }
+                } else {
+                    const auto definitions = macros->definitions();
+                    const auto ids = watches->ids();
+                    const auto *row = ids.size() == 1 ? watches->row(ids.first()) : nullptr;
+                    const auto *profile = profiles->find(settings.value("smoke/recovery-profile").toString());
+                    const auto credential = communities->find(settings.value("smoke/recovery-credential").toString());
+                    check(profile && profile->name == "Recovery fixture profile" &&
+                              snmpb.MibLibraryObj()->currentProfile().id == MibProfileDefinitions::standardsId(),
+                          "custom profile and active profile selection recovered");
+                    check(credential && credential->readCommunity.bytes() == "disposable-recovery-community",
+                          "saved credential recovered through the service");
+                    check(row && row->paused && row->polls == 0 && row->spec.intervalSeconds == 17,
+                          "watch recovered paused without polling");
+                    check(definitions.size() == 1 && definitions.first().name == "Saved before interruption" &&
+                              definitions.first().entries.size() == 1 &&
+                              definitions.first().entries.first().oid == "1.3.6.1.2.1.1.3.0",
+                          "uncommitted replacement did not replace the saved macro");
+                    if (passed) {
+                        check(macros->rename(definitions.first().id, "Saved after recovery") && macros->save(),
+                              "macro save recovers its stale lock");
+                        check(watches->setInterval(ids.first(), 29) && watches->persistenceError().isEmpty(),
+                              "watch save recovers its stale lock");
+                    }
+                }
+                app.exit(passed ? 0 : 1);
+                return;
+            }
             check(QFileInfo(settings.fileName()).absoluteFilePath().startsWith(
                       QFileInfo(smoke_config_dir).absoluteFilePath()),
                   "QSettings uses the isolated directory");
@@ -1189,7 +1276,7 @@ int main( int argc, char ** argv )
                     }
                 });
                 if (openButton) openButton->click();
-                // Reproduce closing the OID chooser before Verify restores the profile.
+                // Reproduce closing the OID chooser before verifying a document.
                 {
                     MibSelection chooser(&snmpb, &mw, "Choose OID", MIBSELECTION_NONE);
                     QTimer::singleShot(0, &mw, [&]() {
@@ -1221,17 +1308,19 @@ int main( int argc, char ** argv )
                 const auto runVerification = [&](bool changeDocument, const QString &profile) {
                     QEventLoop wait;
                     QTimer limit; limit.setSingleShot(true);
-                    bool completed = false, current = false, restored = false, uiRan = false;
+                    bool completed = false, current = false, switched = false, uiRan = false;
                     int completions = 0;
+                    int publications = 0;
                     QObject::connect(&limit, &QTimer::timeout, &wait, &QEventLoop::quit);
                     QObject::connect(editor, &MibEditor::VerificationFinished, &wait, [&](bool matches) {
                         completed = true; current = matches; ++completions;
-                        if (restored) wait.quit();
+                        if (profile.isEmpty() || switched) wait.quit();
                     });
                     QObject::connect(modules, &MibModule::profileRuntimeReady, &wait,
                         [&](const QString &id, const MibEffectivePlan &, MibEnvironmentPtr,
-                            const QStringList &, bool cached, bool) {
-                            if (completed && id == profile && !cached) { restored = true; wait.quit(); }
+                            const QStringList &, bool, bool) {
+                            ++publications;
+                            if (id == profile) { switched = true; if (completed) wait.quit(); }
                         });
                     auto release = std::make_shared<std::promise<void>>();
                     const auto released = release->get_future().share();
@@ -1256,7 +1345,7 @@ int main( int argc, char ** argv )
                               "Verify rejects a second operation while busy");
                         editor->VerifyMIB(); // A direct duplicate invocation must also be harmless.
                         if (changeDocument) snmpb.MainUI()->MIBFile->insertPlainText("-- edited while verifying\n");
-                        snmpb.MibLibraryObj()->selectProfile(profile);
+                        if (!profile.isEmpty()) snmpb.MibLibraryObj()->selectProfile(profile);
                         release->set_value();
                     });
                     const auto publishedBeforeClick = modules->CurrentEnvironment();
@@ -1269,8 +1358,13 @@ int main( int argc, char ** argv )
                     check(clickMsecs < 500 && uiRan, "Verify returns promptly and the UI runs while its worker is gated");
                     check(completed && completions == 1 && current == !changeDocument && !editor->VerificationRunning(),
                           "Verify completes once and detects document changes");
-                    check(restored && modules->CurrentEnvironment() && modules->CurrentEnvironment()->profileId() == profile,
-                          "Verify restores the latest profile selected while checking");
+                    if (profile.isEmpty()) {
+                        check(publications == 0 && modules->CurrentEnvironment() == publishedBeforeClick,
+                              "Verify keeps the active Environment without rebuilding or publishing it");
+                    } else {
+                        check(switched && modules->CurrentEnvironment() && modules->CurrentEnvironment()->profileId() == profile,
+                              "Verify applies the latest profile selected while checking");
+                    }
                     smoke_output << "launch-smoke: VERIFY-RESPONSIVENESS click-ms=" << clickMsecs
                                  << " changed-document=" << changeDocument << Qt::endl;
                 };
@@ -1280,6 +1374,7 @@ int main( int argc, char ** argv )
                 snmpb.MainUI()->MIBFile->setPlainText(originalContent);
                 snmpb.MainUI()->MIBFile->document()->setModified(false);
                 runVerification(false, originalProfile);
+                runVerification(false, {});
                 check(snmpb.MibLibraryObj()->profileService()->remove(pendingProfile, &profileError),
                       "Verify temporary profile is removed");
                 snmpb.MibLibraryObj()->reloadProfiles();

@@ -117,15 +117,13 @@ QList<UsmCredentialRecord> UsmCredentialRepository::loadRecords(QString *error) 
 bool UsmCredentialRepository::saveRecords(const QList<UsmCredentialRecord> &records) const
 {
     if (!secretStore) return writeRecords(records, false);
-    QHash<QString, QByteArray> mine, previous;
+    QHash<QString, QByteArray> mine;
     for (const auto &r : records) {
         mine.insert(CredentialSecretKeys::usm(r.identity.credentialId, QStringLiteral("auth")), r.authSecret.bytes());
         mine.insert(CredentialSecretKeys::usm(r.identity.credentialId, QStringLiteral("priv")), r.privacySecret.bytes());
     }
-    if (!credentialStoreReplace(*secretStore, CredentialSecretKeys::usmPrefix(), mine, &previous)) return false;
-    if (writeRecords(records, true)) return true;
-    secretStore->store(previous);
-    return false;
+    return commitProtectedCredentials(*secretStore, CredentialSecretKeys::usmPrefix(), mine,
+                                      [&] { return writeRecords(records, true); });
 }
 
 bool UsmCredentialRepository::writeRecords(const QList<UsmCredentialRecord> &records, bool withoutSecrets) const

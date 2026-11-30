@@ -890,6 +890,9 @@ smiCheckIndex(Parser *parser, Object *object)
 				                     : "[unknown]",
 				indexPtr->export.name, object->export.name);
 	    break;
+	case SMI_BASETYPE_POINTER:
+	    /* Preserve the existing handling of unsupported pointer indexes. */
+	    break;
 	case SMI_BASETYPE_BITS:
 	    /* TODO: BITS are somehow treated as octet strings - but
 	       what is the max len? */

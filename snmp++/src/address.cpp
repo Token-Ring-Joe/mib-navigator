@@ -622,7 +622,7 @@ int IpAddress::parse_coloned_ipstring(const char *inaddr)
       if (have_scope)
       {
           temp[scope_pos] = 0;
-          scope = atol(temp + scope_pos + 1);
+          scope = strtoul(temp + scope_pos + 1, nullptr, 10);
       }
   }
 
@@ -1277,13 +1277,17 @@ void IpAddress::format_output() const
   if (valid_flag)
   {
     if (ip_version == version_ipv4)
-      sprintf((char *) output_buffer,"%d.%d.%d.%d",address_buffer[0],
+      snprintf((char *) output_buffer, sizeof(output_buffer),"%d.%d.%d.%d",address_buffer[0],
                address_buffer[1], address_buffer[2], address_buffer[3]);
     else
     {
-      if (inet_ntop(AF_INET6, address_buffer, (char *)output_buffer, 
+      if (inet_ntop(AF_INET6, address_buffer, (char *)output_buffer,
                     sizeof(output_buffer)) && have_ipv6_scope)
-        sprintf((char*)&output_buffer[strlen(output_buffer)], "%%%d", get_scope());
+      {
+        const size_t used = strlen(output_buffer);
+        snprintf((char *)output_buffer + used, sizeof(output_buffer) - used,
+                 "%%%u", get_scope());
+      }
     }
   }
   else
@@ -2163,7 +2167,7 @@ bool IpxAddress::parse_address(const char *inaddr)
 void IpxAddress::format_output() const
 {
   if (valid_flag)
-    sprintf((char *) output_buffer,
+    snprintf((char *) output_buffer, sizeof(output_buffer),
             "%02x%02x%02x%02x%c%02x%02x%02x%02x%02x%02x",
             address_buffer[0],address_buffer[1],
             address_buffer[2],address_buffer[3],'-',
@@ -2184,7 +2188,7 @@ int IpxAddress::get_hostid(MacAddress& mac) const
    if (valid_flag)
    {
        char buffer[18];
-       sprintf(buffer,"%02x:%02x:%02x:%02x:%02x:%02x", address_buffer[4],
+       snprintf(buffer, sizeof(buffer), "%02x:%02x:%02x:%02x:%02x:%02x", address_buffer[4],
                 address_buffer[5], address_buffer[6], address_buffer[7],
                 address_buffer[8], address_buffer[9]);
        MacAddress temp(buffer);
@@ -2367,7 +2371,7 @@ void IpxSockAddress::format_output() const
   IpxAddress::format_output(); // allow ancestors to format their buffers
 
   if (valid_flag)
-    sprintf((char *) output_buffer,"%s/%d",
+    snprintf((char *) output_buffer, sizeof(output_buffer),"%s/%d",
             IpxAddress::get_printable(), get_socket());
   else
     *(char*)output_buffer = 0;
@@ -2640,7 +2644,7 @@ bool MacAddress::parse_address(const char *inaddr)
 void MacAddress::format_output() const
 {
   if (valid_flag)
-    sprintf((char*)output_buffer,"%02x:%02x:%02x:%02x:%02x:%02x",
+    snprintf((char*)output_buffer, sizeof(output_buffer),"%02x:%02x:%02x:%02x:%02x:%02x",
             address_buffer[0], address_buffer[1], address_buffer[2],
             address_buffer[3], address_buffer[4], address_buffer[5]);
   else

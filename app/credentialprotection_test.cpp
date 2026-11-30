@@ -6,8 +6,10 @@
 #include "tomcrypt.h"
 #include <QDir>
 #include <QFile>
+#include <QProcess>
 #include <QTemporaryDir>
 #include <cstdio>
+#include <cstdlib>
 
 namespace {
 int failures = 0;
@@ -19,9 +21,10 @@ constexpr int Rounds = 2000;
 
 struct Fixture {
     QString communityFile, usmFile, vaultFile;
-    explicit Fixture(const QTemporaryDir &dir)
-        : communityFile(dir.filePath("community.conf")), usmFile(dir.filePath("identities.conf")),
-          vaultFile(dir.filePath("credentials.vault")) {}
+    explicit Fixture(const QTemporaryDir &dir) : Fixture(dir.path()) {}
+    explicit Fixture(const QString &path)
+        : communityFile(QDir(path).filePath("community.conf")), usmFile(QDir(path).filePath("identities.conf")),
+          vaultFile(QDir(path).filePath("credentials.vault")) {}
 };
 
 // One "application run": protection object, then the two services reading the same files.
@@ -51,6 +54,42 @@ public:
     bool store(const QHash<QString, QByteArray> &all) override { ++stores; held = all; return true; }
     bool open = true; int stores = 0; QHash<QString, QByteArray> held;
 };
+
+class InterruptingVault : public CredentialSecretStore {
+public:
+    explicit InterruptingVault(const QString &path) : vault(path, Rounds) {}
+    bool isUnlocked() const override { return vault.isUnlocked(); }
+    const QHash<QString, QByteArray> &secrets() const override { return vault.secrets(); }
+    bool store(const QHash<QString, QByteArray> &all) override
+    {
+        if (!vault.store(all)) return false;
+        // Exit after a real vault commit and before the caller can commit its metadata.
+        std::_Exit(86);
+    }
+    CredentialVault vault;
+};
+
+int interruptRemoval(const Fixture &f, const QString &kind)
+{
+    auto store = std::make_shared<InterruptingVault>(f.vaultFile);
+    if (!store->vault.unlock("test recovery password")) return 2;
+    if (kind == "community") {
+        CommunityCredentialRepository repo(f.communityFile);
+        repo.setSecretStore(store);
+        auto records = repo.load();
+        if (records.size() != 2) return 3;
+        records.removeLast();
+        repo.save(records);
+    } else {
+        UsmCredentialRepository repo(f.usmFile);
+        repo.setSecretStore(store);
+        auto records = repo.loadRecords(nullptr);
+        if (records.size() != 2) return 3;
+        records.removeLast();
+        repo.saveRecords(records);
+    }
+    return 4;
+}
 }
 
 int main(int argc, char **argv)
@@ -59,8 +98,60 @@ int main(int argc, char **argv)
     // SNMP++ registers libtomcrypt's "rijndael" cipher before any credential is touched; the
     // vault must work in that state, which is the state of the real application.
     register_cipher(&rijndael_desc);
+    const auto args = app.arguments();
+    if (args.size() == 4 && args.at(1) == "--interrupt-credential-removal")
+        return interruptRemoval(Fixture(args.at(2)), args.at(3));
     const QByteArray readSecret = "public-read-9731", writeSecret = "private-write-4482",
                      authSecret = "auth-pass-5519", privSecret = "priv-pass-2076", otherAuth = "other-auth-8840";
+
+    for (const QString &kind : {QStringLiteral("community"), QStringLiteral("usm")}) {
+        QTemporaryDir dir;
+        const Fixture f(dir);
+        QList<CommunityCredentialRecord> expectedCommunities;
+        QList<UsmCredentialRecord> expectedUsers;
+        {
+            Session s(f);
+            CommunityCredentialRecord record;
+            record.displayName = "Crash recovery";
+            record.readCommunity = CredentialSecret(readSecret);
+            check(!s.communities.create(record).isEmpty(), "first community fixture saved");
+            record.displayName = "Crash recovery two";
+            record.readCommunity = CredentialSecret(writeSecret);
+            check(!s.communities.create(record).isEmpty(), "second community fixture saved");
+            expectedCommunities = s.communities.records();
+            expectedUsers = {usmRecord("u-1", "First", authSecret, privSecret),
+                             usmRecord("u-2", "Second", otherAuth, privSecret)};
+            check(s.users.saveWorkingCopy(expectedUsers), "USM recovery fixtures saved");
+            s.users.applyCommitted(expectedUsers);
+            check(s.protection.enable("test recovery password", &s.communities, &s.users),
+                  "crash recovery fixture protected");
+        }
+        const QByteArray communityMetadata = slurp(f.communityFile);
+        const QByteArray usmMetadata = slurp(f.usmFile + ".v2.json");
+        QProcess interrupted;
+        interrupted.start(app.applicationFilePath(), {"--interrupt-credential-removal", dir.path(), kind});
+        check(interrupted.waitForFinished(10000) && interrupted.exitCode() == 86,
+              "child reached the boundary after the vault commit");
+        Session reopened(f);
+        check(reopened.protection.unlock("test recovery password", &reopened.communities, &reopened.users) &&
+                  reopened.communities.records() == expectedCommunities && reopened.users.records() == expectedUsers,
+              "interrupted protected deletion leaves both repositories readable");
+        check(slurp(f.communityFile) == communityMetadata && slurp(f.usmFile + ".v2.json") == usmMetadata,
+              "interrupted deletion preserves both committed metadata files");
+        const auto store = reopened.protection.activeSecretStore();
+        if (kind == "community") {
+            const QString removedId = expectedCommunities.last().identity.credentialId;
+            check(reopened.communities.remove(removedId) && !store->secrets().contains(
+                      CredentialSecretKeys::community(removedId, "read")),
+                  "retry commits the community deletion and prunes its encrypted secret");
+        } else {
+            const QString removedId = expectedUsers.last().identity.credentialId;
+            expectedUsers.removeLast();
+            check(reopened.users.saveWorkingCopy(expectedUsers) && !store->secrets().contains(
+                      CredentialSecretKeys::usm(removedId, "auth")),
+                  "retry commits the USM deletion and prunes its encrypted secret");
+        }
+    }
 
     // ---- Full user workflow: protect, edit, restart, lock, unlock, change password, unprotect.
     {

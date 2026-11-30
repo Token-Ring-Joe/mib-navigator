@@ -29,6 +29,15 @@ int main()
             return fail("Numeric IPv4/IPv6 presentation round trip failed");
     }
 
+    IpAddress scoped("fe80::1%4294967295");
+    if (!scoped.valid() || scoped.get_scope() != 4294967295u ||
+        std::strcmp(scoped.get_printable(), "fe80::1%4294967295") != 0)
+        return fail("Maximum numeric IPv6 scope ID did not round trip");
+
+    Oid wide_oid("1.3.4294967295.4294967295");
+    if (!wide_oid.valid() || std::strcmp(wide_oid.get_printable(), "1.3.4294967295.4294967295") != 0)
+        return fail("Maximum OID subidentifiers did not round trip");
+
     Oid oid("1.3.6.1.2.1.1.1.0");
     if (!oid.valid() || oid.len() != 9)
         return fail("OID construction failed");

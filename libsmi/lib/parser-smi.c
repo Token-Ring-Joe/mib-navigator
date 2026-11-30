@@ -84,6 +84,7 @@
 #include <ctype.h>
 #include <time.h>
 #include <limits.h>
+#include <stdint.h>
 
 #if defined(_MSC_VER)
 #include <malloc.h>
@@ -120,6 +121,18 @@ static int	   impliedFlag;
 static SmiNodekind variationkind;
 static SmiBasetype defaultBasetype;
 static int	   indexFlag;
+
+/* Release an unattached numeric restriction whose base type was rejected. */
+static void
+freeRanges(List *list)
+{
+    while (list) {
+        List *next = list->nextPtr;
+        smiFree(list->ptr);
+        smiFree(list);
+        list = next;
+    }
+}
 
 /*
  * Values for the indexFlag variable
@@ -3551,6 +3564,7 @@ yyreduce:
 				 * this aborts parsing the whole file,
 				 * not only the current module.
 				 */
+				smiFree((yyvsp[(1) - (1)].id));
 				YYABORT;
 			    }
 			}
@@ -4188,7 +4202,7 @@ yyreduce:
 				}
 				setTypeLine((yyvsp[(4) - (4)].typePtr), thisParserPtr->firstStatementLine,
 					    thisParserPtr);
-				setTypeName((yyvsp[(4) - (4)].typePtr), (yyvsp[(1) - (4)].id));
+				(yyvsp[(4) - (4)].typePtr) = setTypeName((yyvsp[(4) - (4)].typePtr), (yyvsp[(1) - (4)].id));
 				(yyval.err) = 0;
 			    } else {
 				(yyval.err) = 0;
@@ -4279,7 +4293,6 @@ yyreduce:
 					((Range *)(yyvsp[(4) - (4)].typePtr)->listPtr->ptr)->export.maxValue.value.unsigned32 = 4294967295U;
 				    }
 				} else if (!strcmp((yyvsp[(1) - (4)].id), "NetworkAddress")) {
-				    setTypeName((yyvsp[(4) - (4)].typePtr), smiStrdup("NetworkAddress"));
 				    (yyvsp[(4) - (4)].typePtr)->export.basetype = SMI_BASETYPE_OCTETSTRING;
 				    setTypeParent((yyvsp[(4) - (4)].typePtr), findTypeByModuleAndName(
 					                   thisModulePtr,
@@ -4331,6 +4344,7 @@ yyreduce:
 				    setTypeParent((yyvsp[(4) - (4)].typePtr), smiHandle->typeInteger64Ptr);
 				}
 			    }
+			    smiFree((yyvsp[(1) - (4)].id));
 			}
     break;
 
@@ -5619,7 +5633,7 @@ yyreduce:
                             objectPtr = smiMalloc(sizeof(Object));
                             objectPtr->export.name = (yyvsp[(1) - (4)].id);
                             objectPtr->export.oidlen = 1;
-                            objectPtr->export.oid = (void *)(yyvsp[(3) - (4)].unsigned32);
+                            objectPtr->export.oid = (SmiSubid *)(uintptr_t)(yyvsp[(3) - (4)].unsigned32);
 			    (yyval.objectPtr) = objectPtr;
 			}
     break;
@@ -5973,7 +5987,7 @@ yyreduce:
                                 objectPtr = smiMalloc(sizeof(Object));
                                 objectPtr->export.name = (yyvsp[(1) - (4)].id);
                                 objectPtr->export.oidlen = 1;
-                                objectPtr->export.oid = (void *)(yyvsp[(3) - (4)].unsigned32);
+                                objectPtr->export.oid = (SmiSubid *)(uintptr_t)(yyvsp[(3) - (4)].unsigned32);
                                 (yyval.objectPtr) = objectPtr;
                             }
 			}
@@ -6951,6 +6965,7 @@ yyreduce:
 			    if (! parentPtr) {
 				smiPrintError(thisParserPtr, ERR_UNKNOWN_TYPE,
 					      "Gauge32");
+				freeRanges((yyvsp[(2) - (2)].listPtr));
 				(yyval.typePtr) = NULL;
 			    } else {
 				(yyval.typePtr) = duplicateType(parentPtr, 0,
@@ -7126,6 +7141,7 @@ yyreduce:
 			    if (! parentPtr) {
 				smiPrintError(thisParserPtr, ERR_UNKNOWN_TYPE,
 					      "Opaque");
+				freeRanges((yyvsp[(2) - (2)].listPtr));
 				(yyval.typePtr) = NULL;
 			    } else {
 				if (thisModulePtr->export.language ==
@@ -7297,6 +7313,7 @@ yyreduce:
 			    if (! parentPtr) {
 				smiPrintError(thisParserPtr, ERR_UNKNOWN_TYPE,
 					      "Integer64");
+				freeRanges((yyvsp[(2) - (2)].listPtr));
 				(yyval.typePtr) = NULL;
 			    } else {
 				(yyval.typePtr) = duplicateType(parentPtr, 0,
@@ -7368,6 +7385,7 @@ yyreduce:
 			    if (! parentPtr) {
 				smiPrintError(thisParserPtr, ERR_UNKNOWN_TYPE,
 					      "Unsigned64");
+				freeRanges((yyvsp[(2) - (2)].listPtr));
 				(yyval.typePtr) = NULL;
 			    } else {
 				(yyval.typePtr) = duplicateType(parentPtr, 0,

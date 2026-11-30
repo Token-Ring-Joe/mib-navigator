@@ -78,12 +78,12 @@ const char *Counter64::get_printable() const
   char *buf = PP_CONST_CAST(char*, output_buffer);
   if ( high() != 0 )
 #ifdef HAVE_INTTYPES_H
-    sprintf(buf, "%" PRIu64, (uint64_t) high()<<32|low());
+    snprintf(buf, sizeof(output_buffer), "%" PRIu64, (uint64_t) high()<<32|low());
 #else
-    sprintf(buf, "0x%lX%08lX", high(), low());
+    snprintf(buf, sizeof(output_buffer), "0x%lX%08lX", high(), low());
 #endif
   else
-    sprintf(buf, "%lu", low());
+    snprintf(buf, sizeof(output_buffer), "%lu", low());
 
   Counter64 *nc_this = PP_CONST_CAST(Counter64*, this);
   nc_this->m_changed = false;
