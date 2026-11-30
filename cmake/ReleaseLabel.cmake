@@ -8,7 +8,7 @@
 # refuses a tag that does not match). To release: change the suffix here, commit, then
 # tag it. The tag for suffix "rc2" is "v1.0.0-rc.2".
 set(SNMPB_BASE_VERSION "1.0.0")
-set(SNMPB_RELEASE_SUFFIX "rc2")
+set(SNMPB_RELEASE_SUFFIX "")
 
 if(SNMPB_RELEASE_SUFFIX)
     set(SNMPB_RELEASE_LABEL "${SNMPB_BASE_VERSION}-${SNMPB_RELEASE_SUFFIX}")

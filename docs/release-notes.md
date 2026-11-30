@@ -1,11 +1,8 @@
-# MIB Navigator release notes (current release candidate)
+# MIB Navigator 1.0.0 release notes
 
-Current release candidate: 1.0.0-rc2 (2026-11-12, with later changes listed below). The
-application is in final release validation. The RC label does not imply that Windows and
-macOS desktop acceptance or real-device SNMPv3 acceptance is complete; see
-[release-readiness-validation.md](release-readiness-validation.md) for what remains before 1.0.0.
-Published RC2 and newer development builds currently share the same version label;
-use the source revision and source state in About to distinguish them.
+Release: 1.0.0. This release incorporates the changes validated after 1.0.0-rc2.
+Platform package and acceptance details are recorded in
+[release-readiness-validation.md](release-readiness-validation.md).
 
 ## Changes since 1.0.0-rc2 (not yet in a published release)
 
@@ -35,7 +32,8 @@ use the source revision and source state in About to distinguish them.
   a profile is unchanged, but it is now saved and the next start loads it in about a second.
   Saved copies are checked against the profile, files, parser and build identity;
   changes invalidate them. They live under application data (`SnmpB/mibs/environments`)
-  and are safe to delete. Editor Verify still reparses to restore the live parser.
+  and are safe to delete. Editor Verify uses a temporary parser and leaves the active
+  MIB environment available.
 - The request **Log** is now its own workspace; Output and Problems stay in the bottom panel.
 - Packaging adds Qt/LGPL notices and inventories, a single version-label source and
   stricter release-tree checks, including rejection of a credential vault. Windows
