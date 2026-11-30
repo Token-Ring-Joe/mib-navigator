@@ -292,7 +292,10 @@ function(run_scenario name)
     if(S_LIVE_CREDENTIAL)
         set(live_credential "${S_LIVE_CREDENTIAL}")
     endif()
-    set(scenario_timeout 90)
+    # Every ordinary scenario runs the comprehensive launch-smoke workflow, including
+    # asynchronous profile preparation and Editor Verify. Fresh macOS CI runners can
+    # legitimately need a little over 90 seconds even though the workflow completes.
+    set(scenario_timeout 120)
     if(S_DEPENDENCY_CHECK)
         file(WRITE "${dir}/extra-fixture.mib" "${EXTRA_MIB}")
         list(APPEND app_command --smoke-dependency-check)
