@@ -1,6 +1,15 @@
 # Outstanding work after owner approval — 2026-11-07
 
-Autonomous completion **2026-11-29**: Debug **79/79**, full ASAN tolerance
+**Current five-item follow-up (2026-11-29): completed at runtime `88647fa0`.**
+The unpublished handoff, restored native launch smoke, extracted-package workflows,
+scaled keyboard/theme checks and responsive/cancellable password work are implemented.
+Complete Debug **83/83**, native Linux/Windows/macOS **83/83 each**, Release focused
+**15/15**, strict credential ASAN **3/3** and five goldens pass. See
+[the completed acceptance record and exact artifacts](release-readiness-validation.md).
+The implementation is ready for manual UX validation; physical desktop/lab and
+release-owner gates remain. The dated results below preserve earlier evidence.
+
+Earlier autonomous completion **2026-11-29**: Debug **79/79**, full ASAN tolerance
 **27/27 scenarios**, Release focused **8/8**, and native CI for `54c13868`
 **78/78 on each platform** passed. Installed/extracted Linux workflows, current
 native archive inventories, five goldens, source integrity and dependency checks
@@ -11,8 +20,9 @@ Remaining gates are owner desktop/lab acceptance and release decisions.
 **Linux desktop follow-up, 2026-11-29:** the owner authorized the proposed
 check. Synthetic Profile browsing/Inspector, resize, themes and password-protection
 startup/cancel/wrong-password/retry/unlock checks passed on the actual GNOME
-session with isolated data. Personal files are unchanged. Password derivation
-still pauses the UI for about five seconds at 600,000 rounds; responsiveness,
+session with isolated data. Personal files are unchanged. That session found a
+five-second password UI pause. Runtime `88647fa0` moves the calculation off the UI
+with progress and Cancel, retaining 600,000 rounds;
 physical input/high-DPI, Windows/macOS desktop, lab and release acceptance remain.
 See the desktop section of the current validation report.
 
@@ -53,9 +63,11 @@ does not authorize a commit, push, tag or publication.
 1. **Current cross-platform CI and packages (step 20).** After an authorized
    push, build/test/install/package/extract/verify this checkpoint on Linux,
    Windows and macOS. Current Linux Debug/ASAN/installed Release checks pass;
-   that does not establish current Windows/macOS results. The CI configuration
+   current native runtime results pass on Windows and macOS as well. CI
+   configuration
    uses Qt 6.10.3 while the VM uses 6.11.2; review that version difference and
-   the existing headless-launch-test exclusion when preparing the release.
+   the native desktop integration limits when preparing the release. Launch smoke
+   and extracted-package startup/restart are now included in native CI.
    **Update 2026-11-15:** CI runs on every push and builds all three platforms. Of the
    runs for the last five commits, the 2026-11-12 failures were a release-tree-policy
    fixture on Windows/macOS and a disk-cache test on Windows, both fixed by later commits.
@@ -71,10 +83,14 @@ does not authorize a commit, push, tag or publication.
    for `54c13868` passed 78/78 on Linux, Windows and macOS, five goldens per
    platform and staging/extracted-archive checks. The former native-CI gate is
    closed for this code checkpoint; desktop/lab and release-owner gates remain.
+   **Latest 2026-11-29:** [run 46322665854](https://github.com/Token-Ring-Joe/mib-navigator/actions/runs/46322665854)
+   for `88647fa0` passes **83/83 per platform**, now including launch smoke,
+   the scaled UI matrix, credential password work and extracted-package startup/restart.
 2. **Native desktop acceptance.** Check Windows/macOS deployment, themes/Follow
    System, fonts, scaling, keyboard/menu behavior and platform integration on
-   the actual packaged builds. Owner approval of the Linux work is recorded;
-   automation did not launch a desktop window.
+   the actual packaged builds. Earlier Linux visual approval is recorded; this
+   batch uses offscreen/private virtual X11 automation. Physical desktop
+   acceptance remains.
 3. **Controlled real-device acceptance.** Complete any remaining RC lab matrix
    in [manual-real-device-acceptance.md](manual-real-device-acceptance.md),
    particularly SNMPv3 authentication/privacy/refusal and incoming notification

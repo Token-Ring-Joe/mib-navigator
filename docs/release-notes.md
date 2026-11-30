@@ -9,6 +9,13 @@ use the source revision and source state in About to distinguish them.
 
 ## Changes since 1.0.0-rc2 (not yet in a published release)
 
+- **Password protection stays responsive.** Startup unlock, later unlock, Turn on
+  and Change password show progress and support Cancel. Existing vaults and the
+  600,000-round default remain compatible; normal protected saves avoid repeating
+  the password calculation. See [the design and validation](credential-protection-design.md).
+- Package acceptance now includes startup/restart from extracted archives and
+  keyboard, theme and compact-window workflows at 125%, 150% and 200% scaling.
+  Native desktop integration and physical input still require owner acceptance.
 - **Device engine ID for SNMPv3 credentials.** A credential can carry an optional engine ID
   of one device (Credentials > Device engine ID). Traps and informs from that device then use
   that credential from the first message, even when several credentials share a user name.
@@ -21,7 +28,8 @@ use the source revision and source state in About to distinguish them.
 - The fallback diagnostic formatter retains full pointer addresses on 64-bit Windows.
   Native Windows IPv4/IPv6 conversion functions are selected when the SDK provides them,
   avoiding conflicting DLL declarations. Exact-file dependency tooltips now explain
-  why that provider was chosen. These local follow-ups still need native CI.
+  why that provider was chosen. Native CI covers these changes; desktop
+  acceptance remains separate.
 - **Saved MIB environments.** A large profile used to take about a minute to load every time
   MIB Navigator started (for example 396 Extreme Networks Fabric Engine modules). The first load of
   a profile is unchanged, but it is now saved and the next start loads it in about a second.

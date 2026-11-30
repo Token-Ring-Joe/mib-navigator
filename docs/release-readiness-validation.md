@@ -1,4 +1,127 @@
-# Release-readiness validation — completed 2026-11-29
+# Release-readiness validation
+
+## Latest five-item follow-up — completed 2026-11-29
+
+The owner selected the five easiest autonomous follow-ups. The tested runtime is
+`88647fa082b21f5601015d12336df88999d8e5a3` on `modernize/qt6-cmake`;
+subsequent documentation edits do not change that runtime. Labels remain
+1.0.0-rc2. No merge, tag, public release, normal desktop GUI launch or real-device
+SNMP test was performed in this batch.
+
+| Follow-up | Result |
+| --- | --- |
+| Unpublished release handoff | Three native archives, hashes/manifests, draft notes and owner checklist prepared; nothing published |
+| Restore launch smoke in CI | Complete deterministic suite now includes the real application launch test |
+| Test extracted native archives | Startup/restart, persistence, helper mode and controlled startup failure run against the extracted executable |
+| Expand UI acceptance | Real shortcut events, Tab/Shift+Tab, themes, compact windows/dialogs and 125%/150%/200% device ratios; enlarged-font case and native screenshots retained |
+| Remove password UI freeze | Cancellable private-pipe key calculation, progress feedback, safe publication and fast ordinary protected saves |
+
+### Behavior, architecture and defects fixed
+
+Credential services, repository rollback and file commits stay on the UI thread.
+A child process of the same executable computes only PBKDF2; it receives no vault
+path. Passwords/keys travel through private pipes, outside arguments, environment,
+files and diagnostics. Publication checks the operation, password fingerprint,
+in-memory revision and exact vault bytes. Cancel, parent destruction and shutdown
+kill the calculation without publishing later. No model index or parser pointer
+crosses the boundary, and MIB/Environment ownership is unchanged.
+
+The format, AES/HMAC construction and 600,000-round default are unchanged. While
+unlocked, the vault reuses its derived key/salt with a fresh random IV per save;
+create/password change use a new salt. Lock/destruction clears the session key.
+This also removes repeated derivation during the two repository rewrites on Turn on.
+An externally changed vault refuses an ordinary save.
+
+Validation exposed and fixed long-UTF-8/partial-pipe compatibility, a package-test
+path-alias bypass, and stale widget access when an unlock-completion callback
+closes its owner. The alias and completion regressions reproduce before their
+fixes. The lifetime case fails under ASAN before the guarded recheck and passes
+afterward. An independent legacy-envelope vector still unlocks byte-for-byte.
+See [credential protection](credential-protection-design.md).
+
+### Validation and limits
+
+- Complete Linux Debug deterministic suite: **83/83 passed**, 1,540.002 seconds,
+  timeout scale 2; **27 tolerance/loopback scenarios** and **5/5 libsmi goldens**.
+- [Native CI 46322665854](https://github.com/Token-Ring-Joe/mib-navigator/actions/runs/46322665854)
+  for `88647fa0` passes **83/83 on Linux, Windows and macOS**, five goldens each,
+  Release staging, archive verification and extracted-package startup/restart.
+  Native timeout scale is 1. All three archive inventories, document targets,
+  Qt notices/inventories and private-file checks pass; Windows imports close
+  over the packaged Qt/MSVC DLLs and the five compiler-runtime DLLs are x64.
+- Corrected Release focused checks: **15/15 passed** at timeout scale 1, including
+  **5/5 libsmi goldens**, full startup/restart and the scaled UI matrix.
+- Strict credential ASAN: **3/3 passed**, leak detection enabled. The corrected
+  application ASAN startup/restart also passes with leak detection disabled for
+  previously documented parser/application leaks. This does not claim a leak-free app.
+- Production-strength password calculation keeps timers running. Strict ASAN
+  measured 14/31 ms maximum heartbeat gaps in the measured derivations and
+  7/10 ms Cancel/parent-destruction return. The accepted 50,000,000-round case is
+  cancelled promptly; password strength was not reduced.
+- Fresh installed/extracted startup/restart, bounded shutdown and a scripted
+  loopback table workflow pass. Build/install/extracted executable bytes match:
+  `6c567c31a1e4232e96a396360b6884045d70d03a701ba389ffb415f175d5ddb8`.
+  All **355 bundled MIB/PIB files** match source; **ldd has no missing libraries**.
+- A private Xvfb run of the full application passes protected startup with a
+  wrong password and retry, credential restoration, Automatic Profile readiness,
+  keyboard/mouse tree selection, the synthetic OID/Inspector and normal File > Exit.
+  Its 356-file Library includes 355 standards and one synthetic product file;
+  vault bytes remain unchanged. Password submission returns in about 21 ms.
+  The largest accessibility round-trip during the post-unlock startup transition
+  is 756 ms, separate from password calculation; further startup optimization
+  remains outside these five items. Qt offscreen did not export an accessibility
+  tree, so this added workflow used a private virtual X11 display.
+- The 2,084-file source baseline is hashed and reviewed: 18 existing files
+  changed and eight were added. All tracked MIB/parser data is unchanged;
+  **1,418 personal files** are unchanged, with no additions. `git diff --check`
+  and LF checks pass.
+- Compiler warnings remain **Linux 0, Windows 2, macOS 32**, matching the prior
+  native checkpoint; the generated-parser and legacy/macOS warnings were not
+  suppressed. Windows also reports unused `CMAKE_BUILD_TYPE` with its multi-config
+  generator (Release is selected explicitly) and optional dxcompiler/dxil deployment
+  warnings. Offscreen size-hint and AT-SPI GetApplicationBusAddress limitations
+  remain visible. No unresolved test failure, flake or deadline failure remains.
+
+The first full Debug attempt was intentionally interrupted after 73 passes to
+rebuild/restart after the newly reproduced lifetime defect. Its replacement is
+reported above. The superseded native run was cancelled for the same fix; these
+were agent-directed restarts, not flakes. Synthetic transports/loopback were used;
+normal desktop input, RDP and native Follow System integration remain unproven.
+Linux local builds use system Qt 6.11.2; native CI uses Qt 6.10.3. Windows/macOS
+runtime verification comes from native CI, not execution on this VM.
+
+### Current artifacts and remaining owner acceptance
+
+- Debug build: `/home/synoptics/src/snmpb-next/build-linux-debug`
+- ASAN build: `/home/synoptics/src/snmpb-next/build-linux-asan`
+- Release build: `/home/synoptics/src/snmpb-next/build-linux-release`
+- Stable install: `/home/synoptics/mib-navigator-validation/release-five-2026-11-29/install`
+- Executable: `/home/synoptics/mib-navigator-validation/release-five-2026-11-29/install/bin/mib-navigator`
+- Unpublished handoff: `/home/synoptics/mib-navigator-validation/release-five-2026-11-29/handoff-88647fa0`
+- Evidence: `/home/synoptics/mib-navigator-validation/release-five-2026-11-29/evidence`
+- Verified private NAS recovery: `/mnt/nas/Work/Private/MIB-Navigator-Recovery/release-five-2026-11-29/completion`
+
+The implementation is ready for manual UX validation. Minimum Linux check: start
+`/home/synoptics/mib-navigator-validation/release-five-2026-11-29/review-password-ui.sh`,
+try a wrong password, then the disposable password `Review-only-2026`; restart
+and try Cancel. Confirm that progress and retry feel clear. This launcher uses a synthetic MIB
+Profile/credential and separate settings/data/cache; it was prepared and
+independently reopened without launching a desktop window.
+
+Native physical desktop/font/scaling/input/Follow System acceptance, separately
+authorized device-specific SNMPv3/notification lab tests, naming clearance and
+version/merge/tag/publication decisions remain. Residual legacy parser leaks and
+warnings remain separate work. The handoff contains byte-exact native CI archives
+plus the completed validation record; embedded archive checkpoint reports predate
+that final result. Current source documentation is included separately.
+
+The batch modifies **26 project files (18 existing, eight new)**. No 50-file
+scope guardrail, unexpected expansion or generated `manual-validation/` change
+occurred. Git history and the recovery locator are updated; the final NAS receipt
+records verified history/source/install/handoff/evidence copies. Only the five
+selected follow-ups were implemented; other deferred work remains separate.
+
+## Earlier readiness and desktop checkpoints — retained evidence
 
 The owner requested autonomous release-readiness work, emergency preservation
 because of suspected ESXi instability, then completion of the remaining headless
@@ -9,7 +132,7 @@ automated pass did not launch a desktop GUI. The owner subsequently said
 "Proceed" to the proposed desktop check; that Linux session is recorded below.
 No real SNMP device was contacted.
 
-## Implemented behavior and defects fixed
+### Implemented behavior and defects fixed
 
 The preserved readiness changes retain full pointer addresses in the libsmi
 fallback formatter on Windows LLP64, select SDK socket conversion declarations
@@ -39,7 +162,7 @@ Runtime discovery follows [CMake's supported module](https://cmake.org/cmake/hel
 and [Microsoft's redistribution guidance](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files).
 Compiler directories and minor versions are not hard-coded.
 
-## Validation results
+### Validation results
 
 - **Complete Linux Debug suite: 79/79 passed**, 1,736.47 seconds, including all
   **27 tolerance scenarios** and **5/5 libsmi goldens**. Local timeout scale 2.
@@ -82,7 +205,7 @@ The follow-up spans **12 project files** from the recovery checkpoint. No
 file-scope guardrail triggered, unexpected scope expansion occurred, or generated
 repository `manual-validation/` output was changed.
 
-## Architecture and remaining limitations
+### Architecture and remaining limitations
 
 Library provider/dependency knowledge, Automatic/Custom membership, selected
 Profile plans, immutable Environments and serialized libsmi ownership are
@@ -121,7 +244,7 @@ and local notice-only repair candidates exist. No public asset was changed.
 Publishing corrected releases remains an owner decision. This is an engineering
 inventory, not a legal-compliance or naming-clearance determination.
 
-## Owner-authorized Linux desktop check — 2026-11-29
+### Owner-authorized Linux desktop check — 2026-11-29
 
 The installed, unchanged `54c13868` runtime was opened on the active GNOME
 desktop using Qt xcb/XWayland. Configuration, application data, cache, a synthetic
@@ -167,7 +290,7 @@ A checksum-verified private NAS copy is recorded under
 `/mnt/nas/Work/Private/MIB-Navigator-Recovery/desktop-acceptance-2026-11-29`.
 This follow-up changes two documentation files only; no file-scope guardrail was triggered.
 
-## Artifacts and owner acceptance
+### Artifacts and owner acceptance
 
 - Debug build: `/home/synoptics/src/snmpb-next/build-linux-debug`
 - ASAN build: `/home/synoptics/src/snmpb-next/build-linux-asan`

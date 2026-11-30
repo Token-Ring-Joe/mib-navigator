@@ -5,7 +5,7 @@ product direction and build order. Where older design documents in `docs/`
 disagree with it, this document wins. Standing engineering rules remain in
 `AGENTS.md`.
 
-## Current checkpoint — 2026-11-28
+## Current checkpoint — 2026-11-29
 
 Phase 4 / step 20 release readiness is active. Query Macros milestones 1–4 are
 implemented, including table groups and retirement of Multiple Varbinds. Log is
@@ -14,15 +14,17 @@ Problems. The optional credential vault, Environment disk cache, Device engine
 IDs and bounded parser shutdown are implemented. Watch-all/table expansion and
 the optional implementation check remain deferred.
 
-The published RC2 is at `c942152e`; it predates the disk cache, Log workspace,
-later packaging changes and the recovery checkpoint `67c5ff9f`. That checkpoint
-passed all three platform CI jobs on 2026-11-27 (76/76 tests and five goldens per
-platform; CI excludes launch-smoke). The local release-readiness work and any
-changes since that run are recorded in [the current validation report](release-readiness-validation.md).
-Native desktop/lab acceptance, naming clearance and authorized release actions
-remain outstanding. The historical checkpoints below preserve earlier evidence;
-their temporary install paths and superseded milestone statements are not
-current status.
+The published RC2 is at `c942152e`; it predates the disk cache, Log workspace
+and later packaging corrections. The selected five-item release follow-up is
+implemented at runtime `88647fa0`: unpublished handoff, complete native launch
+smoke, extracted-package workflows, scaled keyboard/theme checks and responsive,
+cancellable password work. Complete Debug **83/83**, native Linux/Windows/macOS
+**83/83 each**, Release focused **15/15**, strict credential ASAN **3/3** and all
+five goldens pass. Current results and exact artifacts are recorded in
+[the validation report](release-readiness-validation.md).
+Native physical desktop/lab acceptance, naming clearance and authorized release
+actions remain. Historical checkpoints below preserve their earlier evidence;
+temporary install paths and superseded milestone statements are not current status.
 
 ## Earlier finishing checkpoint — 2026-11-08
 
