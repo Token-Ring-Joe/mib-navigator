@@ -4,7 +4,8 @@ MIB Navigator is a tool for browsing MIBs and querying SNMP devices in a lab or
 while engineering MIBs. It is not a network management system: there is no device
 inventory, discovery, alerting or scheduled polling.
 
-This guide covers a first session. Release status and known limits are at the end.
+This guide covers a first session. A complete offline help set is included in every
+package and opens with **Help > Getting Started Guide** or F1.
 
 ## 1. Start it
 
@@ -143,7 +144,7 @@ Operations panel at the bottom of the window.
 
 ## Release status and known limits
 
-This is a release candidate. The exact version is shown in **Help > About**.
+The exact version and source revision are shown in **Help > About**.
 
 - Windows and macOS are built and tested by automation; real-machine testing is
   limited so far, and the first Windows tests were basic functionality.

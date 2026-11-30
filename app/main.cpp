@@ -1136,6 +1136,8 @@ int main( int argc, char ** argv )
                     check(guide && mw.findChild<QMenu *>("helpMenu") &&
                           mw.findChild<QMenu *>("helpMenu")->actions().contains(guide),
                           "the Help menu links to the Getting Started guide");
+                    check(guide && guide->data().canConvert<QUrl>() && guide->data().toUrl().isValid(),
+                          "the Help action carries a valid local or online documentation URL");
                 }
                 if (viewLibrary && viewOutput) {
                     QDockWidget *inspectorDock = mw.findChild<QDockWidget *>("WorkbenchInspectorDock");

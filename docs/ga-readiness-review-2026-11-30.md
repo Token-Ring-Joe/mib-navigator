@@ -58,6 +58,22 @@ Release. The complete replacement suite is the result reported above.
    workflow will build all platforms and publish the GitHub Release only after the
    native jobs pass.
 
+## Final autonomous audit
+
+Exact commit `694fddaa3e6ff8e0f4a3a577c9c633c8522614bb` passed the complete
+Ubuntu/GCC, Windows/MSVC and macOS/Clang workflow. Each native job completed its
+deterministic suite, install-tree policy, archive extraction, packaged startup and
+restart, and artifact upload. The first macOS attempt exposed a repeatable harness
+deadline: the comprehensive empty-profile launch workflow completed its core result
+but could exceed 90 seconds on a fresh runner. A bounded 120-second deadline passed
+the isolated workflow, all 27 local Release tolerance scenarios, and the replacement
+three-platform CI run.
+
+The three native archives were downloaded and independently inventoried: Linux has
+406 entries, Windows 476, and macOS 849. The inventory audit found no credential,
+vault, settings, cache, environment, CMake build-tree, object, static-library, or PDB
+content. Their local SHA-256 values are retained with the validation artifacts.
+
 ## Local artifacts
 
 - Debug build: `/home/synoptics/src/snmpb-next/build-linux-debug`

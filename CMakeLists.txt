@@ -119,6 +119,9 @@ install(FILES
     docs/mib-library-v1.md
     DESTINATION .
 )
+install(DIRECTORY docs/help/
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/snmpb/help"
+)
 
 # Qt binary SDKs provide machine-readable module license inventories. Stage
 # the inventories for runtime modules when the SDK supplies them, without

@@ -1,0 +1,8 @@
+:root { color-scheme: light dark; font: 16px/1.55 system-ui, sans-serif; }
+body { max-width: 980px; margin: 0 auto; padding: 1.5rem; }
+nav { display: flex; flex-wrap: wrap; gap: .8rem; padding: .8rem 0; border-bottom: 1px solid #888; }
+a { color: #2878c8; } h1, h2 { line-height: 1.2; }
+code, pre { background: rgba(127,127,127,.15); padding: .15rem .3rem; }
+pre { padding: 1rem; overflow-x: auto; }
+.note { border-left: .3rem solid #2878c8; padding: .5rem 1rem; background: rgba(40,120,200,.1); }
+table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid #888; padding: .45rem; text-align: left; }

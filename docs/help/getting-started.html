@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Getting Started — MIB Navigator</title><link rel="stylesheet" href="help.css"></head><body><nav><a href="index.html">Help home</a><a href="mibs.html">MIBs</a><a href="operations.html">Operations</a><a href="troubleshooting.html">Troubleshooting</a></nav>
+<h1>Getting started</h1><h2>1. Organize the MIB collection</h2><p>The default is <code>Documents/MIB Navigator/MIBs</code>. Change it in <b>Settings → Preferences → MIB Library</b>.</p><pre>MIBs/
+  Standards/          shared IETF, IANA, IEEE modules
+  Unassigned/         modules not tied to a product
+  Vendor/
+    Product/          creates an Automatic Profile</pre><p>Library discovery reads but never rewrites these files.</p>
+<h2>2. Select a profile</h2><p><b>Standards / MIB-II</b> is the default. Automatic Profiles follow Vendor/Product folders. Custom Profiles combine the exact modules or folders needed for a lab or task. The first large load can take time; later starts use a checked cache.</p>
+<h2>3. Create a credential</h2><p>Open <b>Settings → Credentials</b>, choose New, and select SNMPv1, SNMPv2c, or SNMPv3. A display name is local; an SNMPv3 user name is sent on the wire. Password protection encrypts saved secrets and is optional.</p>
+<h2>4. Query</h2><p>Enter a target host or address, choose the credential and profile, then select an object in the Query tree. Right-click for Get, Get Next, Get Bulk, Walk, Table, Set, or Watch. Results open beside the tree.</p>
+<h2>5. Understand the workspaces</h2><table><tr><th>Workspace</th><th>Purpose</th></tr><tr><td>Query</td><td>Tree, Results, Watch, Macros, and collection search</td></tr><tr><td>MIBs</td><td>Library, Profiles, Editor, and MIB Problems</td></tr><tr><td>Traps</td><td>Received notifications decoded with the selected profile</td></tr><tr><td>Operations panel</td><td>Output and request Log; MIB Problems while in MIBs</td></tr></table>
+</body></html>

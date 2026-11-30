@@ -6,6 +6,10 @@ Platform package and acceptance details are recorded in
 
 ## Changes since 1.0.0-rc2 (not yet in a published release)
 
+- F1 now opens a complete packaged, offline HTML help set covering first use, MIB
+  Library and Profiles, queries, Watch, Macros, traps, settings, security and
+  troubleshooting. If an installed help file is missing, the public guide remains
+  available as a fallback.
 - **Password protection stays responsive.** Startup unlock, later unlock, Turn on
   and Change password show progress and support Cancel. Existing vaults and the
   600,000-round default remain compatible; normal protected saves avoid repeating

@@ -1265,13 +1265,28 @@ void Snmpb::BindToGUI(QMainWindow* mw)
         diagnosticsWindow->activateWindow();
     });
     w.helpMenu->insertAction(w.helpMenu->actions().value(0, nullptr), showDiagnostics);
-    // The guide is also in the package (getting-started.md); the online copy is the one that stays current.
+    // Installed help is authoritative for the installed product and remains usable offline.
+    // Development trees and damaged packages fall back to the public guide.
     auto *showGuide = new QAction(tr("&Getting Started Guide"), mw);
     showGuide->setObjectName(QStringLiteral("HelpGettingStarted"));
     showGuide->setShortcut(QKeySequence::HelpContents);
-    connect(showGuide, &QAction::triggered, mw, []() {
-        QDesktopServices::openUrl(QUrl(QStringLiteral(
-            "https://github.com/Token-Ring-Joe/mib-navigator/blob/main/docs/getting-started.md")));
+    const QDir executableDir(QCoreApplication::applicationDirPath());
+    const QStringList helpCandidates = {
+        executableDir.filePath(QStringLiteral("../share/snmpb/help/index.html")),
+        executableDir.filePath(QStringLiteral("../../../../share/snmpb/help/index.html"))
+    };
+    QUrl helpUrl(QStringLiteral(
+        "https://github.com/Token-Ring-Joe/mib-navigator/blob/main/docs/getting-started.md"));
+    for (const QString &candidate : helpCandidates) {
+        const QFileInfo info(candidate);
+        if (info.isFile()) {
+            helpUrl = QUrl::fromLocalFile(info.canonicalFilePath());
+            break;
+        }
+    }
+    showGuide->setData(helpUrl);
+    connect(showGuide, &QAction::triggered, mw, [showGuide]() {
+        QDesktopServices::openUrl(showGuide->data().toUrl());
     });
     w.helpMenu->insertAction(w.helpMenu->actions().value(0, nullptr), showGuide);
 
