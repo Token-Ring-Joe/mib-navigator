@@ -1,3 +1,14 @@
+MIB Navigator
+=============
+
+Start with README.md for current downloads, Qt 6 and CMake build instructions,
+and links to the user guides. In an installed 1.0.0 build, press F1 for help.
+
+Historical upstream SnmpB notes
+-------------------------------
+
+The remaining notes describe the original SnmpB build and its vendor patches.
+
 SnmpB is a desktop SNMP browser and MIB editor written with Qt.
 
 Supported features:

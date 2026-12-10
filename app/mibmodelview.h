@@ -21,6 +21,7 @@ public:
     bool LocateOid(const QString &oid);
     void SetCurrentAgentIsV1(bool value) { agentIsV1 = value; }
     QString selectedOid() const { return currentOid(); }
+    QString currentProperties() const { return currentIndex().isValid() ? detailsFor(currentIndex()) : QString(); }
     void setVisibleModules(const QStringList &modules);
     void showAllModules();
     QStringList visibleModules() const;

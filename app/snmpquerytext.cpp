@@ -43,7 +43,42 @@ SnmpQueryText FormatSingleResult(const SnmpSingleResult &result, const SnmpObjec
 
 SnmpQueryText FormatSetResult(const SnmpSingleResult &result, const SnmpObjectResolver &resolve)
 {
-    return formatResponse(result, resolve, false, true);
+    auto out = formatResponse(result, resolve, false, true);
+    bool confirmed = result.status == SnmpOperationStatus::Success && result.problem.isEmpty() &&
+        !result.pdu.get_error_status() && !result.snmpErrorStatus && result.pdu.get_vb_count() > 0;
+    for (int i = 0; confirmed && i < result.pdu.get_vb_count(); ++i) {
+        Vb vb; result.pdu.get_vb(vb, i);
+        const int syntax = vb.get_syntax();
+        if (syntax == sNMP_SYNTAX_NULL || syntax == sNMP_SYNTAX_NOSUCHOBJECT ||
+            syntax == sNMP_SYNTAX_NOSUCHINSTANCE || syntax == sNMP_SYNTAX_ENDOFMIBVIEW) confirmed = false;
+    }
+    out.rows.clear();
+    if (confirmed) {
+        for (int i = 0; i < result.pdu.get_vb_count(); ++i) {
+            Vb vb; result.pdu.get_vb(vb, i); out.rows.append({resolve(vb.get_oid()), vb.get_oid(), vb});
+        }
+        out.statusHtml = QCoreApplication::translate("Agent", "SET confirmed: %1 returned value(s).").arg(out.rows.size());
+    } else {
+        // Error responses can echo attempted values. Only the captured request describes an
+        // attempt; a timeout cannot establish whether the device applied it.
+        QString problem = result.problem;
+        const int error = result.snmpErrorStatus ? result.snmpErrorStatus : result.pdu.get_error_status();
+        const int index = result.snmpErrorIndex ? result.snmpErrorIndex : result.pdu.get_error_index();
+        if (error) problem = index > 0 && index <= result.requested.size()
+            ? QCoreApplication::translate("Agent", "SET rejected at binding %1: %2").arg(index).arg(ExplainSnmpErrorStatus(error))
+            : QCoreApplication::translate("Agent", "SET rejected: %1").arg(ExplainSnmpErrorStatus(error));
+        if (result.status == SnmpOperationStatus::Timeout || result.status == SnmpOperationStatus::TransportFailure)
+            problem += QCoreApplication::translate("Agent", " SET outcome is unknown; check the device before retrying.");
+        if (problem.isEmpty()) problem = QCoreApplication::translate("Agent", "SET returned no confirmed values. The outcome is unknown.");
+        for (int i = 0; i < result.requested.size(); ++i) {
+            const auto &vb = result.requested[i];
+            const QString detail = error && i + 1 == index ? QCoreApplication::translate("Agent", "Failing binding. ") + problem : problem;
+            out.rows.append({resolve(vb.get_oid()), vb.get_oid(), vb, true, detail});
+        }
+        out.statusHtml = QStringLiteral("<font color=red>%1</font>").arg(problem.toHtmlEscaped());
+    }
+    out.objects = out.rows.size();
+    return out;
 }
 
 namespace
@@ -53,7 +88,9 @@ SnmpQueryText formatResponse(const SnmpSingleResult &result, const SnmpObjectRes
 {
     const auto errorText = [set](int code) { return set ? ExplainSnmpErrorStatus(code) : plainError(code); };
     SnmpQueryText out;
+    out.requests = 1;
     QString msg;
+    QString failureStatus;
     const auto fail = [&out](const QString &text) {
         out.paragraphs << text;
         return out;
@@ -107,14 +144,19 @@ SnmpQueryText formatResponse(const SnmpSingleResult &result, const SnmpObjectRes
 
         ++objects;
         const MibResolvedObject resolved = resolve(oid);
-        if (!set)   // a Set has never filled the Results table
-            out.rows.append({resolved, oid, vb});
         const bool flagged = vbError || (pduError && z + 1 == pduIndex);
         const QString reason = pduError
             ? errorText(pduError)
             //: These two strings might best be left untranslated. It's like "not found" in a "404 Not Found".
             : vbError == sNMP_SYNTAX_NOSUCHOBJECT ? QCoreApplication::translate("Agent", "No Such Object")
                                                   : QCoreApplication::translate("Agent", "No Such Instance");
+        QString bindingProblem;
+        if (flagged) {
+            bindingProblem = QCoreApplication::translate("Agent", "ERROR on varbind #%1: %2 %3")
+                .arg(z + 1).arg(RenderMibOid(resolved.environment, oid), reason);
+            if (failureStatus.isEmpty()) failureStatus = bindingProblem;
+        } else if (pduError) bindingProblem = QCoreApplication::translate("Agent", "The device rejected this request: %1").arg(reason);
+        if (!set) out.rows.append({resolved, oid, vb, false, bindingProblem});
         if (resolved.node) {
             if (flagged)
                 msg += QCoreApplication::translate("Agent", "<font color=red>ERROR on varbind #</font>");
@@ -165,6 +207,7 @@ SnmpQueryText formatResponse(const SnmpSingleResult &result, const SnmpObjectRes
     out.statusHtml = stopped
         ? QCoreApplication::translate("Agent", "Stopped after %n object(s) in %1 request(s).", nullptr, objects).arg(requests)
         : QCoreApplication::translate("Agent", "Finished: %n object(s) in %1 request(s).", nullptr, objects).arg(requests);
+    if (!failureStatus.isEmpty()) out.statusHtml = QStringLiteral("<font color=red>%1</font>").arg(failureStatus.toHtmlEscaped());
     out.paragraphs << msg;
     out.objects = objects;
     out.requests = requests;

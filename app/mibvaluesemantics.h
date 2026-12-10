@@ -17,7 +17,7 @@ QString RenderMibOid(const MibEnvironmentPtr &environment, const Oid &oid);
 QString RenderMibValue(const MibResolvedObject &object, const Vb &varbind);
 int SnmpSyntaxForMibNode(const MibEnvironmentNodeRecord *node);
 bool IsWritableMibNode(const MibEnvironmentNodeRecord *node);
-// What the device actually sent, next to what the MIB says it should be.
+// Compare a captured response or SET attempt with its MIB definition.
 struct MibValueCheck
 {
     QString receivedType;     // SMI name of the type on the wire, e.g. "Counter32"
@@ -25,7 +25,7 @@ struct MibValueCheck
     QStringList warnings;     // plain-English mismatches between the value and the MIB
 };
 QString SnmpSyntaxName(int syntax);
-MibValueCheck CheckMibValue(const MibResolvedObject &object, const Vb &varbind);
+MibValueCheck CheckMibValue(const MibResolvedObject &object, const Vb &varbind, bool setRequest = false);
 bool ValidateMibSetValue(const MibEnvironmentNodeRecord *node, int syntax,
                          const QString &value, QString *error = nullptr);
 

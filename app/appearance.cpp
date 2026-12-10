@@ -59,6 +59,7 @@ const QString widgetStyle = QStringLiteral(R"(
     QTreeView, QTableView, QListView { border: 1px solid palette(midlight); border-radius: 3px;
         background: palette(base); alternate-background-color: palette(alternate-base); }
     QTreeView::item, QTableView::item, QListView::item { min-height: 22px; padding: 2px 3px; }
+    QTableView#StructuredQueryResults { gridline-color: palette(mid); }
     QHeaderView::section { padding: 7px 8px; font-weight: 600; background: palette(window);
         border: 0; border-bottom: 1px solid palette(midlight); }
     QGroupBox { border: 1px solid palette(midlight); border-radius: 4px; margin-top: 12px; padding-top: 8px; }
@@ -266,7 +267,7 @@ void Appearance::refreshWindow()
     for (auto *highlighter : root->findChildren<MibHighlighter *>()) highlighter->applyPalette(p);
     for (auto *table : root->findChildren<QTableView *>()) {
         table->setAlternatingRowColors(true);
-        table->setShowGrid(false);
+        if (table->objectName() != QStringLiteral("StructuredQueryResults")) table->setShowGrid(false);
         table->horizontalHeader()->setHighlightSections(false);
     }
     root->update();

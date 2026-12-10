@@ -71,6 +71,7 @@
 #include "selectedoidfield.h"
 #include "requestlog.h"
 #include "requestlogpanel.h"
+#include "operationspanel.h"
 #include "profiledetector.h"
 #include "profilematch.h"
 #include <QInputDialog>
@@ -183,6 +184,19 @@ protected:
 private:
     std::function<void()> action;
 };
+class FocusToRun final : public QObject
+{
+public:
+    FocusToRun(std::function<void()> action, QObject *parent) : QObject(parent), action(std::move(action)) {}
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override {
+        if (event->type() == QEvent::FocusIn) action();
+        return QObject::eventFilter(watched, event);
+    }
+private:
+    std::function<void()> action;
+};
+
 }
 
 Snmpb::Snmpb(bool offline)
@@ -462,9 +476,27 @@ void Snmpb::BindToGUI(QMainWindow* mw)
     copyInspectorOid->setObjectName("InspectorCopyOid"); copyInspectorOid->setText(tr("Copy OID"));
     copyInspectorOid->setEnabled(false); inspectorTools->addWidget(copyInspectorOid);
     qobject_cast<QVBoxLayout *>(w.NodeInfoLayout->layout())->insertLayout(0, inspectorTools);
-    connect(w.MIBTree, &MibModelView::CurrentObjectChanged, copyInspectorOid,
-        [copyInspectorOid](const QString &oid) {
-            copyInspectorOid->setProperty("selectedOid", oid); copyInspectorOid->setEnabled(!oid.isEmpty());
+    // The Inspector displays either an active-tree definition or a captured response value.
+    // A background tree reset must not replace a value's captured MIB context.
+    const auto resultInspection = std::make_shared<bool>(false);
+    QObject::disconnect(w.MIBTree, SIGNAL(NodeProperties(QString)), w.NodeInfo, SLOT(setHtml(QString)));
+    const QPointer<QTextEdit> inspector = w.NodeInfo;
+    const QPointer<QToolButton> copyControl = copyInspectorOid;
+    const auto copyOid = [copyControl](const QString &oid) {
+        if (!copyControl) return;
+        copyControl->setProperty("selectedOid", oid); copyControl->setEnabled(!oid.isEmpty());
+    };
+    const auto inspectTree = [this, resultInspection, copyOid, inspector]() {
+        if (!inspector) return;
+        *resultInspection = false; inspector->setHtml(w.MIBTree->currentProperties());
+        copyOid(w.MIBTree->currentObjectOid());
+    };
+    w.MIBTree->installEventFilter(new FocusToRun(inspectTree, w.MIBTree));
+    connect(w.MIBTree, &QTreeView::clicked, w.NodeInfo, [inspectTree] { inspectTree(); });
+    connect(w.MIBTree, &MibModelView::NodeProperties, w.NodeInfo,
+        [this, resultInspection, copyOid](const QString &html) {
+            if (*resultInspection && !w.MIBTree->hasFocus()) return;
+            *resultInspection = false; w.NodeInfo->setHtml(html); copyOid(w.MIBTree->currentObjectOid());
         });
     connect(copyInspectorOid, &QToolButton::clicked, copyInspectorOid, [copyInspectorOid] {
         QApplication::clipboard()->setText(copyInspectorOid->property("selectedOid").toString());
@@ -484,7 +516,12 @@ void Snmpb::BindToGUI(QMainWindow* mw)
     }
 
     resultsPanel = new QueryResultsPanel(mw);
-    w.Query->setToolTip(tr("Raw protocol and diagnostic output"));
+    connect(resultsPanel, &QueryResultsPanel::inspectionChanged, w.NodeInfo,
+        [this, resultInspection, copyOid, inspectTree](const QString &oid, const QString &html, bool activate) {
+            if (html.isEmpty()) { if (*resultInspection) inspectTree(); return; }
+            if (!activate && !*resultInspection) return;
+            *resultInspection = true; w.NodeInfo->setHtml(html); copyOid(oid);
+        });
     const auto refreshMibProfiles = [this, browserProfile]() {
         const QString selected = QSettings().value("mib-library/current-profile",
             MibProfileDefinitions::standardsId()).toString();
@@ -601,22 +638,6 @@ void Snmpb::BindToGUI(QMainWindow* mw)
     auto *resultsPage = resultsPanel;
     resultsPanel->addControl(w.QueryTable);
 
-    // Output: the SnmpB-style text of every request (names, interpreted values, errors), the
-    // bottom panel history. It is interpreted text, not raw packets.
-    auto *outputPage = new QWidget(mw);
-    outputPage->setObjectName(QStringLiteral("WorkbenchOutputPage"));
-    auto *outputLayout = new QVBoxLayout(outputPage);
-    outputLayout->setContentsMargins(4, 4, 4, 4);
-    auto *outputHeader = new QHBoxLayout;
-    outputHeader->addStretch();
-    auto *clearOutput = new QPushButton(tr("Clear"), outputPage);
-    clearOutput->setObjectName(QStringLiteral("OutputClear"));
-    clearOutput->setToolTip(tr("Clear the text output. Results, Watch and the Log are not affected."));
-    connect(clearOutput, &QPushButton::clicked, w.Query, &QTextEdit::clear);
-    outputHeader->addWidget(clearOutput);
-    outputLayout->addLayout(outputHeader);
-    w.Query->setParent(outputPage);
-    outputLayout->addWidget(w.Query, 1);
     w.QueryLayout->hide();
 
     // Watch: repeat a GET on one object. Each row keeps the target and credential it was created
@@ -856,6 +877,7 @@ void Snmpb::BindToGUI(QMainWindow* mw)
             requestLog->finish(logId, QStringLiteral("<font color=red>%1</font>").arg(row->status.toHtmlEscaped()), 0);
     });
     auto *requestLogPanel = new RequestLogPanel(requestLog, mw);
+    auto *queryProblemsPanel = new RequestLogPanel(requestLog, mw, RequestLogPanel::View::QueryProblems);
 
     // Detect: on click, ask the device what it is and pick the profile holding its MIBs. Nothing
     // is ever sent unless the user clicks the button.
@@ -1318,12 +1340,11 @@ void Snmpb::BindToGUI(QMainWindow* mw)
     // notification metadata on the right.
     w.TrapLogSplitter->setOrientation(Qt::Horizontal);
     w.NodeInfoLayout->setObjectName(QStringLiteral("WorkbenchMibInspector"));
-    w.NodeInfoL->hide(); // the Inspector dock already supplies the heading
+    w.NodeInfoL->hide(); // the Inspector tab supplies the heading
     mibLibrary->setEditorPage(w.EditorTab);
     w.EditorTab->setProperty("workbenchFocusTarget", w.MIBFile->objectName());
     w.TrapsTab->setProperty("workbenchFocusTarget", w.TrapLog->objectName());
     w.NodeInfoLayout->setProperty("workbenchFocusTarget", w.NodeInfo->objectName());
-    outputPage->setProperty("workbenchFocusTarget", w.Query->objectName());
     problemsPage->setProperty("workbenchFocusTarget", problemTable->objectName());
     WorkbenchShell::Documents documents;
     documents.results = resultsPage;
@@ -1331,18 +1352,41 @@ void Snmpb::BindToGUI(QMainWindow* mw)
     documents.editor = w.EditorTab;
     documents.search = searchPanel;
     WorkbenchShell::BottomPages bottomPages;
-    bottomPages.output = outputPage;
     documents.watch = watchPanel;
     documents.macros = macroPanel;
     documents.traps = w.TrapsTab;
-    documents.log = requestLogPanel;
+    bottomPages.log = requestLogPanel;
     bottomPages.problems = problemsPage;
+    bottomPages.queryProblems = queryProblemsPanel;
+    auto *operationsPanel = new OperationsPanel(requestLog, w.actionStop, mw);
+    const auto retryBlockReason = [this](const MibTaskRetry &retry) {
+        if (retry.action == MibRetryAction::CheckDependencies && editor->VerificationRunning())
+            return tr("Wait for Editor verification to finish before checking dependencies.");
+        return mibLibrary->retryBlockReason(retry);
+    };
+    operationsPanel->setRetryHandlers(retryBlockReason, [this, retryBlockReason](const MibTaskRetry &retry) {
+        if (retryBlockReason(retry).isEmpty()) mibLibrary->retryTask(retry);
+    });
+    bottomPages.operations = operationsPanel;
+    auto *stopButton = new QToolButton(contextWidget);
+    stopButton->setObjectName(QStringLiteral("ForegroundStop"));
+    stopButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    stopButton->setDefaultAction(w.actionStop);
+    connectionRow->addWidget(stopButton);
     // The tree pane (heading, filter, tree) becomes the permanent left pane; the Tree tab that
     // used to hold it is left empty and is no longer shown.
     workbench = new WorkbenchShell(mw, w.widget,
         qobject_cast<QGridLayout *>(w.widget->layout()), contextWidget, w.MIBTreeLayout, w.TabW,
         documents, w.NodeInfoLayout, bottomPages, this, connectionRow);
-    // The query toolbar and Inspector belong to Query; the shared panel spans all workspaces.
+    connect(workbench, &WorkbenchShell::backgroundProblemsRequested,
+            operationsPanel, &OperationsPanel::showBackgroundProblems);
+    connect(queryProblemsPanel, &RequestLogPanel::showRequestInLog, workbench,
+            [this, requestLog, requestLogPanel](quint64 id) {
+        if (!requestLog->entry(id)) return;
+        workbench->showBottomPage(requestLogPanel);
+        requestLogPanel->focusRequest(id);
+    });
+    // Query controls stay with the tree; the bottom panel spans all workspaces.
     // Go to OID and collection search act on the tree, so they sit at the top of the tree pane.
     // That leaves the Results / Watch / Macros tabs starting at the same height as the MIBs tabs.
     if (auto *treeLayout = qobject_cast<QVBoxLayout *>(w.MIBTreeLayout->layout())) {
@@ -1351,42 +1395,99 @@ void Snmpb::BindToGUI(QMainWindow* mw)
         queryTools->show();
     }
     connect(resultsPanel, &QueryResultsPanel::queryStarted, workbench, &WorkbenchShell::showResults);
+    const auto *macroRunner = agent->findChild<QueryMacroRunner *>("QueryMacroRunner");
+    auto *operationUpdate = new QTimer(operationsPanel);
+    operationUpdate->setSingleShot(true);
+    connect(operationUpdate, &QTimer::timeout, operationsPanel,
+        [this, requestLog, operationsPanel, macroRunner] {
+            QString description;
+            if (macroRunner && macroRunner->isBusy()) {
+                const auto &run = macroRunner->snapshot();
+                description = tr("Macro %1 · %2 · %3 request(s)").arg(run.name, run.target).arg(run.requests);
+                if (!run.detail.isEmpty()) description += QStringLiteral(" · ") + run.detail;
+            } else if (agent->ForegroundQueryBusy()) {
+                const auto *entry = requestLog->entry(agent->ActiveRequestLogId());
+                description = entry && entry->outcome == RequestOutcome::Running
+                    ? tr("Running %1 · %2 · %3").arg(entry->operation, entry->target, entry->oid)
+                    : tr("Foreground query in progress.");
+            }
+            operationsPanel->setActiveOperation(description);
+        });
+    // RequestLog::begin emits before Agent stores the ID. Refresh after the event returns.
+    const auto refreshOperation = [operationUpdate] { operationUpdate->start(0); };
+    connect(agent, &Agent::foregroundBusyChanged, operationsPanel, refreshOperation);
+    connect(w.actionStop, &QAction::changed, operationsPanel, refreshOperation);
+    connect(requestLog, &RequestLog::cleared, operationsPanel, refreshOperation);
+    connect(requestLog, &RequestLog::entryAdded, operationsPanel, [requestLog, refreshOperation](quint64 id) {
+        if (const auto *entry = requestLog->entry(id); entry && entry->origin == RequestOrigin::Foreground)
+            refreshOperation();
+    });
+    if (macroRunner) connect(macroRunner, &QueryMacroRunner::changed, operationsPanel, refreshOperation);
     // Activity is derived from existing operation owners; visibility never controls their lifetimes.
-    const auto mibBuilding = std::make_shared<bool>(false);
-    const auto updateActivity = [this, requestLog, problemList, mibBuilding]() {
-        int running = (*mibBuilding ? 1 : 0) + (editor->VerificationRunning() ? 1 : 0) +
-                      (mibLibrary->operationRunning() ? 1 : 0);
+    const auto preparingProfile = std::make_shared<std::optional<QString>>();
+    const auto updateActivity = [this, requestLog, problemList, preparingProfile,
+                                 operationsPanel, queryProblemsPanel, macroRunner]() {
+        QStringList tasks = mibLibrary->activeTasks();
+        if (*preparingProfile)
+            tasks.append((*preparingProfile)->isEmpty() ? tr("Preparing the MIB profile")
+                : tr("Preparing MIB profile %1").arg(**preparingProfile));
+        if (editor->VerificationRunning()) {
+            const QString file = QFileInfo(editor->VerificationFile()).fileName();
+            tasks.append(file.isEmpty() ? tr("Verifying unsaved MIB editor content") : tr("Verifying %1").arg(file));
+        }
+        operationsPanel->setBackgroundTasks(tasks);
+        int running = tasks.size();
         const auto summary = MibSummarizeProblems(*problemList);
-        int problems = summary.errors + summary.warnings;
-        const auto *macro = agent->findChild<QueryMacroRunner *>("QueryMacroRunner");
-        const bool macroBusy = macro && macro->isBusy();
+        int queryProblems = 0;
+        const bool macroBusy = macroRunner && macroRunner->isBusy();
         for (const auto &entry : requestLog->entries()) {
             running += entry.outcome == RequestOutcome::Running &&
                 !(macroBusy && entry.id == agent->ActiveRequestLogId());
-            problems += entry.outcome == RequestOutcome::Failed ||
-                        entry.outcome == RequestOutcome::TimedOut || entry.outcome == RequestOutcome::Refused;
+            queryProblems += IsForegroundRequestProblem(entry);
         }
         // The lifecycle owner remains authoritative even if Log is cleared or
         // there is no batch in flight. Its batch is not a second operation.
         if (macroBusy) ++running;
-        workbench->setActivityCounts(running, problems);
+        workbench->setActivityCounts(running, queryProblems, summary.errors + summary.warnings,
+                                     operationsPanel->backgroundProblemCount());
+        workbench->setBottomPageNote(queryProblemsPanel,
+            queryProblems ? QString::number(queryProblems) : QString());
     };
     connect(mibLibrary, &MibLibraryWidget::activityChanged, workbench, updateActivity);
-    connect(w.actionVerifyMIB, &QAction::triggered, workbench, updateActivity);
+    connect(operationsPanel, &OperationsPanel::backgroundHistoryChanged, workbench, updateActivity);
+    connect(mibLibrary, &MibLibraryWidget::taskCompleted, operationsPanel, &OperationsPanel::addBackgroundCompletion);
+    connect(editor, &MibEditor::VerificationStarted, workbench, updateActivity);
     connect(editor, &MibEditor::VerificationFinished, workbench, updateActivity);
+    connect(editor, &MibEditor::VerificationReported, operationsPanel, &OperationsPanel::addBackgroundCompletion);
     connect(requestLog, &RequestLog::entryAdded, workbench, updateActivity);
     connect(requestLog, &RequestLog::entryChanged, workbench, updateActivity);
     connect(requestLog, &RequestLog::cleared, workbench, updateActivity);
-    if (auto *macro = agent->findChild<QueryMacroRunner *>("QueryMacroRunner")) {
-        connect(macro, &QueryMacroRunner::changed, workbench, updateActivity);
-        connect(macro, &QueryMacroRunner::completed, workbench, updateActivity);
+    if (macroRunner) {
+        connect(macroRunner, &QueryMacroRunner::changed, workbench, updateActivity);
+        connect(macroRunner, &QueryMacroRunner::completed, workbench, updateActivity);
     }
     connect(modules, &MibModule::profileRuntimeBuildStarted, workbench,
-            [mibBuilding, updateActivity]() { *mibBuilding = true; updateActivity(); });
+            [preparingProfile, updateActivity](const QString &name) { *preparingProfile = name; updateActivity(); });
     connect(modules, &MibModule::profileRuntimeReady, workbench,
-            [mibBuilding, updateActivity]() { *mibBuilding = false; updateActivity(); });
+            [this, preparingProfile, updateActivity, operationsPanel](const QString &id, const MibEffectivePlan &plan,
+                    MibEnvironmentPtr environment, const QStringList &, bool cacheHit, bool partial) {
+                preparingProfile->reset();
+                updateActivity();
+                QString detail = tr("%n module(s) ready.", nullptr, environment ? environment->loadedCount() : 0);
+                if (cacheHit) detail += QStringLiteral(" ") + tr("Used the cached environment.");
+                if (partial) detail += QStringLiteral(" ") + tr("Some modules could not be loaded. See MIBs → Problems.");
+                operationsPanel->addBackgroundCompletion({tr("Prepare MIB profile"),
+                    plan.profileName.isEmpty() ? id : plan.profileName,
+                    partial ? MibTaskOutcome::Issues : MibTaskOutcome::Completed, detail});
+            });
     connect(modules, &MibModule::profileRuntimeFailed, workbench,
-            [mibBuilding, updateActivity]() { *mibBuilding = false; updateActivity(); });
+            [this, preparingProfile, updateActivity, operationsPanel](const QString &id, const QString &error) {
+                preparingProfile->reset();
+                updateActivity();
+                const auto *profile = mibLibrary->profileService()->find(id);
+                operationsPanel->addBackgroundCompletion({tr("Prepare MIB profile"),
+                    profile ? profile->name : id, MibTaskOutcome::Failed, error});
+            });
     updateActivity();
     // Coalesce streamed warning changes without scanning every cell of a growing Walk.
     auto *warningCount = new QTimer(resultsPanel);

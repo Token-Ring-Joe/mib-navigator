@@ -1,8 +1,8 @@
 # MIB Navigator 1.0.0 release notes
 
-Release: 1.0.0. This release incorporates the changes validated after 1.0.0-rc2.
-Platform package and acceptance details are recorded in
-[release-readiness-validation.md](release-readiness-validation.md).
+This document describes the 1.0.0 candidate. The latest public download is
+1.0.0-rc2. Platform package checks and desktop acceptance are tracked in the
+[release validation record](release-readiness-validation.md).
 
 ## Changes since 1.0.0-rc2 (not yet in a published release)
 
@@ -38,7 +38,18 @@ Platform package and acceptance details are recorded in
   changes invalidate them. They live under application data (`SnmpB/mibs/environments`)
   and are safe to delete. Editor Verify uses a temporary parser and leaves the active
   MIB environment available.
-- The request **Log** is now its own workspace; Output and Problems stay in the bottom panel.
+- **Results** presents retained responses in Grid, Bindings, and Text as appropriate.
+  Filter, sort, or switch between Interpreted and Raw to inspect the same response.
+  Table grids have visible cell borders and resizable columns. **Copy Text** and
+  **Copy CSV** follow the current filter.
+- **The bottom panel** brings together Inspector, Operations, Log, and contextual
+  Problems reports. Use **View → Inspector** to inspect a selected value or MIB
+  object. Operations shows active work and recent outcomes, with Stop for
+  foreground queries and Retry for eligible failed background MIB tasks.
+- **Problems** in the connection bar opens the relevant report. Query Problems can
+  be filtered and copied. **Show in Log** selects the exact request in the full
+  session history. MIB profile diagnostics and background MIB problems have
+  separate reports.
 - Packaging adds Qt/LGPL notices and inventories, a single version-label source and
   stricter release-tree checks, including rejection of a credential vault. Windows
   cache replacement and native policy fixtures are fixed.
@@ -80,8 +91,8 @@ Platform package and acceptance details are recorded in
   mismatch warnings are shared by Query, Tables, Watch and Traps.
 - Typed trap history with active-Profile reinterpretation and Copy source IP;
   request logging with plain-language SNMPv3 refusal explanations.
-- Query/MIBs/Traps/Log workspaces, conditional MIB-only Problems, a shared Operations
-  panel, Light/Dark/Follow System themes and consistent smaller-window dialogs.
+- Query, MIBs, and Traps workspaces, a shared bottom panel, Light/Dark/Follow
+  System themes and consistent smaller-window dialogs.
 - MIB Problems text/severity filtering, severity sorting and CSV copy/export
   with full diagnostics/source paths; shared timestamped library logging.
 - Discoverable keyboard navigation, usable work-area focus, empty/busy guidance,
@@ -91,7 +102,9 @@ Graphs/Qwt, Discovery and saved-device/Device Manager features are retired.
 Existing `agents.conf` is left untouched and is not migrated. Query Macros (definitions, scalar and exact-instance reads, and table groups with
 all, fixed or chosen rows) replace the old Multiple Varbinds dialog, which is retired
 together with its SNMP menu and Ctrl+M shortcut. See [milestone 4](query-macros-milestone-4.md).
-Single-object Set is unchanged.
+SET remains a single-object operation. Results shows returned values for
+successful SETs and labels requested values as unconfirmed when a SET fails or
+gets no answer.
 
 The maintenance follow-up adds shared integer/octet DISPLAY-HINT presentation,
 ASCII/UTF-8 and standard textual-convention warnings, complete Counter64 range
@@ -101,12 +114,13 @@ accept any permitted alternative. Narrow diagnostic-buffer/UI ownership fixes
 reduce measured leaks; scanner token/range-list leaks remain after the pending-node cleanup. See
 [maintenance validation](maintenance-five-validation.md).
 
-## Known RC limitations
+## Known limitations and release gates
 
 - Owner desktop review and CI for the final changed source remain release gates.
-  Checkpoint `67c5ff9f` passed all three platforms on November 27; that run predates
-  the local readiness follow-ups. See [current validation](release-readiness-validation.md).
-  Native packages are unsigned; macOS notarization is not provided.
+  Earlier three-platform CI covered the November 30 release-readiness checkpoint.
+  The latest Results and panel changes need their own native CI run.
+  See [release validation](release-readiness-validation.md). Native packages are
+  unsigned, and macOS may show a Gatekeeper warning.
 - Table/column Watch expansion remains deferred. Query Macros v1 is implemented,
   including captured table execution and grouped Results. Saved watches require explicit Resume after
   restart; no saved values or counter baselines are restored.

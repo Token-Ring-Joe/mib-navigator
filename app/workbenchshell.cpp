@@ -23,7 +23,6 @@
 #include <functional>
 
 namespace {
-constexpr auto inspectorKey = "workbench/inspector-shown";
 constexpr auto splitterKey = "workbench/tree-splitter";
 // New keys leave the previous always-visible panel's saved state untouched. First use of
 // this layout is collapsed; an old Watch/Traps selection cannot select another page by index.
@@ -31,6 +30,7 @@ constexpr auto panelVisibleKey = "workbench/panel-visible";
 constexpr auto panelTabKey = "workbench/panel-tab";
 constexpr auto panelHeightKey = "workbench/panel-height";
 constexpr auto mibPanelTabKey = "workbench/mib-panel-tab";
+constexpr auto queryProblemsKey = "workbench/query-problems-selected";
 
 // Reacquire visible controls when invoked; never retain an index or a hidden page's focus.
 void focusContent(QWidget *page)
@@ -119,7 +119,7 @@ WorkbenchShell::WorkbenchShell(QMainWindow *window, QWidget *,
     queryLayout->addWidget(contentSplitter, 1);
 
     const QList<std::pair<QWidget *, QString>> top{{queryPage, tr("Query")},
-        {pages.library, tr("MIBs")}, {pages.traps, tr("Traps")}, {pages.log, tr("Log")}};
+        {pages.library, tr("MIBs")}, {pages.traps, tr("Traps")}};
     for (const auto &[page, title] : top) {
         if (!page) continue;
         workspaceTabs->addTab(page, title);
@@ -144,20 +144,17 @@ WorkbenchShell::WorkbenchShell(QMainWindow *window, QWidget *,
     centralLayout->setRowStretch(1, 1);
     window->setCorner(Qt::BottomRightCorner, Qt::BottomDockWidgetArea);
 
-    inspectorPanel = new QDockWidget(tr("Inspector"), window);
-    inspectorPanel->setObjectName(QStringLiteral("WorkbenchInspectorDock"));
-    inspectorPanel->setAllowedAreas(Qt::RightDockWidgetArea);
-    inspectorPanel->setWidget(inspector);
-    inspectorPanel->setMinimumWidth(240);
-    window->addDockWidget(Qt::RightDockWidgetArea, inspectorPanel);
-
+    inspectorPage = inspector;
     problemPage = bottom.problems;
+    queryProblemPage = bottom.queryProblems;
     bottomTabs = new QTabWidget(window);
     bottomTabs->setObjectName(QStringLiteral("WorkbenchBottomTabs"));
     bottomTabs->setDocumentMode(true);
-    const QList<std::pair<QWidget *, QString>> lower{{bottom.output, tr("Output")},
-        {bottom.problems, tr("Problems")}};
-    const QStringList ids{QStringLiteral("output"), QStringLiteral("problems")};
+    const QList<std::pair<QWidget *, QString>> lower{{inspectorPage, tr("Inspector")},
+        {bottom.operations, tr("Operations")}, {bottom.log, tr("Log")}, {bottom.problems, tr("Problems")},
+        {bottom.queryProblems, tr("Problems")}};
+    const QStringList ids{QStringLiteral("inspector"), QStringLiteral("operations"),
+        QStringLiteral("log"), QStringLiteral("problems"), QStringLiteral("query-problems")};
     for (qsizetype i = 0; i < lower.size(); ++i) {
         const auto &[page, title] = lower[i];
         if (!page) continue;
@@ -183,10 +180,23 @@ WorkbenchShell::WorkbenchShell(QMainWindow *window, QWidget *,
     activityStatus->setObjectName(QStringLiteral("WorkbenchActivityStatus"));
     activityStatus->setAccessibleName(tr("Activity status"));
     controlsLayout->addWidget(activityStatus);
+    problemButton = new QToolButton(controls);
+    problemButton->setObjectName(QStringLiteral("WorkbenchProblemsMenu"));
+    problemButton->setText(tr("Problems"));
+    problemButton->setToolTip(tr("Open a problem report"));
+    problemButton->setPopupMode(QToolButton::InstantPopup);
+    auto *problemMenu = new QMenu(problemButton);
+    problemButton->setMenu(problemMenu);
+    queryProblemsLink = problemMenu->addAction(QString());
+    mibProblemsLink = problemMenu->addAction(QString());
+    backgroundProblemsLink = problemMenu->addAction(QString());
+    connect(queryProblemsLink, &QAction::triggered, this, [this] { showBottomPage(queryProblemPage); });
+    connect(mibProblemsLink, &QAction::triggered, this, [this] { showBottomPage(problemPage); });
+    connect(backgroundProblemsLink, &QAction::triggered, this, &WorkbenchShell::showBackgroundProblems);
+    controlsLayout->addWidget(problemButton);
     panelButton = new QToolButton(controls);
     panelButton->setObjectName(QStringLiteral("WorkbenchPanelToggle"));
     panelButton->setCheckable(true);
-    panelButton->setToolTip(tr("Show or hide Output and MIB Problems. Operations keep running while hidden."));
     controlsLayout->addWidget(panelButton);
     if (connectionRow) connectionRow->addWidget(controls);
     else headerBar->addWidget(controls);
@@ -212,10 +222,8 @@ WorkbenchShell::WorkbenchShell(QMainWindow *window, QWidget *,
                                                                  : workspaceTabs->currentWidget());
     });
     focusAction("WorkbenchFocusInspector", tr("Focus Inspector"), "Ctrl+Alt+2", [this]() {
-        workspaceTabs->setCurrentWidget(queryPage);
-        inspectorPanel->show();
-        inspectorShown = true;
-        focusContent(inspectorPanel->widget());
+        showBottomPage(inspectorPage);
+        focusContent(inspectorPage);
     });
     focusAction("WorkbenchFocusBottom", tr("Focus Panel"), "Ctrl+`", [this]() {
         setPanelExpanded(true);
@@ -228,10 +236,7 @@ WorkbenchShell::WorkbenchShell(QMainWindow *window, QWidget *,
         }
     });
     connect(bottomTabs, &QTabWidget::currentChanged, this, [this]() {
-        pendingPanelId.clear();
-        const QString id = bottomIds.value(bottomTabs->currentWidget());
-        if (workspaceTabs->currentWidget() == workbenchPages.library) mibPanelId = id;
-        else sharedPanelId = id;
+        rememberBottomPage(bottomTabs->currentWidget());
     });
     focusAction("WorkbenchFocusTarget", tr("Focus Target"), "Ctrl+L", [this]() {
         if (auto *target = mainWindow->findChild<QComboBox *>("ConnectionTarget")) {
@@ -244,9 +249,9 @@ WorkbenchShell::WorkbenchShell(QMainWindow *window, QWidget *,
     auto *navigation = view->addMenu(tr("Keyboard Navigation"));
     navigation->setObjectName("WorkbenchKeyboardNavigation");
     navigation->addActions(navigationActions);
-    connect(workspaceTabs, &QTabWidget::currentChanged, this, &WorkbenchShell::updateWorkspace);
+    connect(workspaceTabs, &QTabWidget::currentChanged, this, &WorkbenchShell::updateBottomPages);
     if (bottom.problems) setBottomPageVisible(bottom.problems, false);
-    setActivityCounts(0, 0);
+    setActivityCounts(0, 0, 0, 0);
     setPanelExpanded(false);
 }
 
@@ -273,30 +278,31 @@ void WorkbenchShell::buildViewMenu(QMainWindow *window)
     add("ViewMibEditor", tr("MIB Editor"), [this]() { openDocument(workbenchPages.editor); });
     if (workbenchPages.traps)
         add("ViewTraps", tr("Traps"), [this]() { openDocument(workbenchPages.traps); });
-    if (workbenchPages.log)
-        add("ViewLog", tr("Log"), [this]() { openDocument(workbenchPages.log); });
+    if (QWidget *operations = bottomIds.key(QStringLiteral("operations"))) {
+        add("ViewOperations", tr("Operations"), [this, operations]() { showBottomPage(operations); });
+        add("ViewBackgroundMibProblems", tr("Background MIB Problems"), [this]() { showBackgroundProblems(); });
+    }
+    if (QWidget *log = bottomIds.key(QStringLiteral("log")))
+        add("ViewLog", tr("Log"), [this, log]() { showBottomPage(log); });
+    if (queryProblemPage)
+        add("ViewQueryProblems", tr("Query Problems"), [this]() { showBottomPage(queryProblemPage); });
     if (workbenchPages.watch)
         add("ViewWatch", tr("Watch"), [this]() { openDocument(workbenchPages.watch); });
     if (workbenchPages.macros)
         add("ViewMacros", tr("Query Macros"), [this]() { openDocument(workbenchPages.macros); });
     view->addSeparator();
-    auto *inspectorAction = inspectorPanel->toggleViewAction();
-    inspectorAction->setObjectName("WorkbenchToggleInspector");
-    inspectorAction->setText(tr("Inspector"));
+    auto *inspectorAction = add("WorkbenchShowInspector", tr("Inspector"), [this]() {
+        showBottomPage(inspectorPage);
+    });
     inspectorAction->setShortcut(QKeySequence("Ctrl+Alt+I"));
-    view->addAction(inspectorAction);
-    // One switch for the bottom panel, the same as the Operations button. Its pages (Output and
-    // Problems) are chosen by clicking their tabs, so they have no View menu entries of their own.
-    auto *panelAction = add("WorkbenchToggleBottom", tr("Show Operations panel"), [this]() {
+    auto *panelAction = add("WorkbenchToggleBottom", tr("Show bottom panel"), [this]() {
         setPanelExpanded(bottomPanel->isHidden());
     });
     panelAction->setShortcut(QKeySequence("Ctrl+J"));
-    // Commands that open one specific page. They are not listed in any menu; automated checks use them.
-    for (int i = 0; i < bottomTabs->count(); ++i) {
-        auto *page = bottomTabs->widget(i);
-        auto *open = new QAction(bottomTitles.value(page), window);
-        open->setObjectName(QStringLiteral("ViewBottom%1").arg(bottomTitles.value(page)));
-        connect(open, &QAction::triggered, this, [this, page]() { showBottomPage(page); });
+    if (problemPage) {
+        auto *open = new QAction(tr("MIB Problems"), window);
+        open->setObjectName(QStringLiteral("ViewBottomProblems"));
+        connect(open, &QAction::triggered, this, [this]() { showBottomPage(problemPage); });
     }
 }
 
@@ -346,21 +352,33 @@ void WorkbenchShell::showMibLibrary(int mode)
     emit mibLibraryModeRequested(mode);
 }
 
+void WorkbenchShell::rememberBottomPage(QWidget *page)
+{
+    const QString id = bottomIds.value(page);
+    if (id.isEmpty()) return;
+    if (workspaceTabs->currentWidget() == workbenchPages.library) {
+        pendingPanelId.clear();
+        preferProblemsInMibs = page == problemPage;
+    }
+    if (workspaceTabs->currentWidget() == queryPage)
+        preferProblemsInQuery = page == queryProblemPage;
+    if (page != problemPage && page != queryProblemPage) sharedPanelId = id;
+}
+
 void WorkbenchShell::showBottomPage(QWidget *page)
 {
     if (!bottomTitles.contains(page)) return;
-    pendingPanelId.clear();
     if (page == problemPage) {
         if (!workbenchPages.library) return;
         problemsAvailable = true; // explicit navigation also permits inspecting an empty report
-        mibPanelId = QStringLiteral("problems");
+        pendingPanelId.clear();
+        preferProblemsInMibs = true;
         workspaceTabs->setCurrentWidget(workbenchPages.library);
-        updateBottomPages();
+    } else if (page == queryProblemPage) {
+        workspaceTabs->setCurrentWidget(queryPage);
+        preferProblemsInQuery = true;
     } else {
-        setBottomPageVisible(page, true);
-        bottomTabs->setCurrentWidget(page);
-        if (workspaceTabs->currentWidget() == workbenchPages.library) mibPanelId = bottomIds.value(page);
-        else sharedPanelId = bottomIds.value(page);
+        rememberBottomPage(page);
     }
     setPanelExpanded(true);
 }
@@ -371,12 +389,12 @@ void WorkbenchShell::setBottomPageVisible(QWidget *page, bool visible)
     if (i < 0) return;
     if (page != problemPage) { bottomTabs->setTabVisible(i, visible); return; }
     problemsAvailable = visible;
-    if (!visible && mibPanelId == QStringLiteral("problems")) mibPanelId = QStringLiteral("output");
+    if (!visible) preferProblemsInMibs = false;
     // Consume the initial report once, including an empty report. Later background
     // reports never select Problems or change the current workspace/panel visibility.
     if (pendingPanelId == QStringLiteral("problems")) {
         pendingPanelId.clear();
-        if (visible) mibPanelId = QStringLiteral("problems");
+        preferProblemsInMibs = visible;
     }
     updateBottomPages();
 }
@@ -385,28 +403,39 @@ void WorkbenchShell::updateBottomPages()
 {
     const bool inMibs = workspaceTabs->currentWidget() == workbenchPages.library;
     // Qt selects a different tab when hiding the current one. That is presentation,
-    // not user navigation, and must not overwrite either workspace's remembered ID.
+    // not user navigation, and must not overwrite the shared selection.
     const QSignalBlocker blocked(bottomTabs);
     const int problemsIndex = bottomTabs->indexOf(problemPage);
     if (problemsIndex >= 0) bottomTabs->setTabVisible(problemsIndex, inMibs && problemsAvailable);
-    const QString wanted = inMibs ? mibPanelId : sharedPanelId;
+    const bool inQuery = workspaceTabs->currentWidget() == queryPage;
+    const int queryProblemsIndex = bottomTabs->indexOf(queryProblemPage);
+    if (queryProblemsIndex >= 0) bottomTabs->setTabVisible(queryProblemsIndex, inQuery);
+    QString wanted = sharedPanelId;
+    if (inMibs && preferProblemsInMibs && problemsAvailable) wanted = QStringLiteral("problems");
+    if (inQuery && preferProblemsInQuery && queryProblemsIndex >= 0) wanted = QStringLiteral("query-problems");
     int fallback = -1;
     for (int i = 0; i < bottomTabs->count(); ++i) {
         if (!bottomTabs->isTabVisible(i)) continue;
         if (fallback < 0) fallback = i;
         if (bottomIds.value(bottomTabs->widget(i)) == wanted) {
             bottomTabs->setCurrentIndex(i);
-            return;
+            fallback = i; break;
         }
     }
     if (fallback >= 0) bottomTabs->setCurrentIndex(fallback);
+    const bool available = fallback >= 0;
+    if (!available && !bottomPanel->isHidden()) panelHeight = bottomPanel->height();
+    bottomPanel->setVisible(available && panelExpanded);
+    updatePanelControls();
 }
 
 void WorkbenchShell::setBottomPageNote(QWidget *page, const QString &note)
 {
     const int i = bottomTabs->indexOf(page);
-    if (i >= 0) bottomTabs->setTabText(i, note.isEmpty() ? bottomTitles.value(page)
-        : QStringLiteral("%1 (%2)").arg(bottomTitles.value(page), note));
+    if (i < 0) return;
+    const QString title = note.isEmpty() ? bottomTitles.value(page)
+        : QStringLiteral("%1 (%2)").arg(bottomTitles.value(page), note);
+    if (bottomTabs->tabText(i) != title) bottomTabs->setTabText(i, title);
 }
 
 void WorkbenchShell::setQueryControls(QWidget *controls)
@@ -417,21 +446,16 @@ void WorkbenchShell::setQueryControls(QWidget *controls)
     controls->show(); // Reparenting a previously hidden child must not leave Query controls hidden.
 }
 
-void WorkbenchShell::updateWorkspace()
+bool WorkbenchShell::isFullPage() const
 {
-    updateBottomPages();
-    const bool wanted = workspaceTabs->currentWidget() != queryPage;
-    if (wanted == outsideQuery) return;
-    if (wanted) inspectorShown = !inspectorPanel->isHidden();
-    outsideQuery = wanted;
-    inspectorPanel->setVisible(!wanted && inspectorShown);
-    inspectorPanel->toggleViewAction()->setEnabled(!wanted);
+    return workspaceTabs->currentWidget() != queryPage;
 }
 
 void WorkbenchShell::setPanelExpanded(bool expanded)
 {
-    if (!expanded && !bottomPanel->isHidden()) panelHeight = bottomPanel->height();
-    bottomPanel->setVisible(expanded);
+    if (!bottomPanel->isHidden()) panelHeight = bottomPanel->height();
+    panelExpanded = expanded;
+    updateBottomPages();
     if (expanded) mainWindow->resizeDocks({bottomPanel},
         {qBound(130, panelHeight, qMax(130, mainWindow->height() - 200))}, Qt::Vertical);
     updatePanelControls();
@@ -440,23 +464,41 @@ void WorkbenchShell::setPanelExpanded(bool expanded)
 void WorkbenchShell::updatePanelControls()
 {
     const bool expanded = !bottomPanel->isHidden();
+    bool available = false;
+    for (int i = 0; i < bottomTabs->count(); ++i) available |= bottomTabs->isTabVisible(i);
     const QSignalBlocker blocked(panelButton);
+    panelButton->setEnabled(available);
     panelButton->setChecked(expanded);
-    const QString text = expanded ? tr("Hide Operations panel") : tr("Show Operations panel");
-    panelButton->setText(tr("Operations"));
-    panelButton->setAccessibleName(tr("Operations panel"));
-    panelButton->setToolTip(expanded ? tr("Hide Output and MIB Problems") : tr("Show Output and MIB Problems"));
-    if (auto *action = mainWindow->findChild<QAction *>("WorkbenchToggleBottom")) action->setText(text);
+    const QString text = expanded ? tr("Hide bottom panel") : tr("Show bottom panel");
+    panelButton->setText(tr("Panel"));
+    panelButton->setAccessibleName(tr("Bottom panel"));
+    panelButton->setToolTip(text);
+    if (auto *action = mainWindow->findChild<QAction *>("WorkbenchToggleBottom")) { action->setText(text); action->setEnabled(available); }
+    if (auto *action = mainWindow->findChild<QAction *>("WorkbenchFocusBottom")) action->setEnabled(available);
 }
 
-void WorkbenchShell::setActivityCounts(int running, int problems)
+void WorkbenchShell::showBackgroundProblems()
 {
-    running = qMax(0, running); problems = qMax(0, problems);
-    QStringList parts;
-    if (running) parts << tr("%1 running").arg(running);
-    if (problems) parts << (problems == 1 ? tr("1 problem") : tr("%1 problems").arg(problems));
-    activityStatus->setText(parts.isEmpty() ? tr("Idle") : parts.join(QStringLiteral(" · ")));
-    activityStatus->setToolTip(tr("Running SNMP requests, MIB verification, Library operations and profile builds. MIBs > Problems lists MIB errors and warnings."));
+    emit backgroundProblemsRequested();
+    showBottomPage(bottomIds.key(QStringLiteral("operations")));
+}
+
+void WorkbenchShell::setActivityCounts(int running, int queryProblems, int mibProblems, int backgroundProblems)
+{
+    const auto setLink = [](QAction *link, const QString &title, int count, bool available) {
+        link->setText(title.arg(count));
+        link->setEnabled(available && count > 0);
+    };
+    setLink(queryProblemsLink, tr("Query problems (%1)"), queryProblems, queryProblemPage != nullptr);
+    setLink(mibProblemsLink, tr("MIB profile problems (%1)"), mibProblems, problemPage != nullptr);
+    setLink(backgroundProblemsLink, tr("Background MIB problems (%1)"), backgroundProblems,
+            bottomIds.key(QStringLiteral("operations")) != nullptr);
+    const bool hasProblems = queryProblemsLink->isEnabled() || mibProblemsLink->isEnabled() ||
+        backgroundProblemsLink->isEnabled();
+    problemButton->setVisible(hasProblems);
+    activityStatus->setVisible(running > 0 || !hasProblems);
+    activityStatus->setText(running > 0 ? tr("%1 running").arg(running) : tr("Idle"));
+    activityStatus->setToolTip(tr("Running queries and background MIB work"));
 }
 
 void WorkbenchShell::restorePresentationState()
@@ -465,40 +507,34 @@ void WorkbenchShell::restorePresentationState()
     showResults();
     headerBar->show();
     mainWindow->setCorner(Qt::BottomRightCorner, Qt::BottomDockWidgetArea);
-    inspectorShown = settings.value(inspectorKey, true).toBool();
-    inspectorPanel->setVisible(inspectorShown);
     const auto state = settings.value(splitterKey).toByteArray();
     if (!state.isEmpty() && !contentSplitter->restoreState(state)) contentSplitter->setSizes({300, 900});
     // Old or damaged state must not turn the horizontal Query layout vertical.
     contentSplitter->setOrientation(Qt::Horizontal);
     contentSplitter->setChildrenCollapsible(false);
+    // Temporarily collapse so an already visible dock cannot override the saved height.
+    setPanelExpanded(false);
     panelHeight = qBound(130, settings.value(panelHeightKey, 300).toInt(), 10000);
     pendingPanelId.clear();
-    // Keep old settings until normal save. The former shared Problems selection
-    // becomes a MIB-only preference; Query starts on Output.
-    const auto validId = [](QString id) {
-        // "results" and "log" are retired panel pages: the Log is now its own workspace.
-        return id == QStringLiteral("output") || id == QStringLiteral("problems")
-            ? id : QStringLiteral("output");
-    };
-    const QString legacy = validId(settings.value(panelTabKey, QStringLiteral("output")).toString());
-    sharedPanelId = legacy == QStringLiteral("problems") ? QStringLiteral("output") : legacy;
-    mibPanelId = validId(settings.value(mibPanelTabKey, legacy).toString());
-    if (mibPanelId == QStringLiteral("problems") && !problemsAvailable) {
-        pendingPanelId = mibPanelId;
-        mibPanelId = QStringLiteral("output");
-    }
-    updateBottomPages();
+    const QString legacy = settings.value(panelTabKey).toString();
+    const QString wanted = settings.value(mibPanelTabKey, legacy).toString();
+    sharedPanelId = legacy != QStringLiteral("problems") && legacy != QStringLiteral("query-problems") && bottomIds.key(legacy)
+        ? legacy : QStringLiteral("inspector");
+    preferProblemsInQuery = queryProblemPage && settings.value(queryProblemsKey, false).toBool();
+    preferProblemsInMibs = wanted == QStringLiteral("problems") && problemsAvailable;
+    if (problemPage && wanted == QStringLiteral("problems") && !problemsAvailable)
+        pendingPanelId = wanted;
     setPanelExpanded(settings.value(panelVisibleKey, false).toBool());
 }
 
 void WorkbenchShell::savePresentationState() const
 {
     QSettings settings;
-    settings.setValue(inspectorKey, outsideQuery ? inspectorShown : !inspectorPanel->isHidden());
     settings.setValue(splitterKey, contentSplitter->saveState());
-    settings.setValue(panelVisibleKey, !bottomPanel->isHidden());
+    settings.setValue(panelVisibleKey, panelExpanded);
     settings.setValue(panelHeightKey, bottomPanel->isHidden() ? panelHeight : bottomPanel->height());
     settings.setValue(panelTabKey, sharedPanelId);
-    settings.setValue(mibPanelTabKey, pendingPanelId.isEmpty() ? mibPanelId : pendingPanelId);
+    settings.setValue(queryProblemsKey, preferProblemsInQuery);
+    settings.setValue(mibPanelTabKey, preferProblemsInMibs || !pendingPanelId.isEmpty()
+        ? QStringLiteral("problems") : sharedPanelId);
 }

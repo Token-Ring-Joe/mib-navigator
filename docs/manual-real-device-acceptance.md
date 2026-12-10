@@ -1,6 +1,6 @@
 # Manual real-device acceptance checklist
 
-Current checklist: 2026-11-28. Perform only the applicable checks on devices
+Current checklist: 2026-12-09. Perform only the applicable checks on devices
 explicitly authorized for this acceptance session. This checklist grants no
 network authorization. Record build identity from About, OS, device/firmware,
 Target, credential display name and MIB Profile; never record credential secrets.
@@ -19,8 +19,11 @@ Use a deliberately safe writable object for any specifically authorized SET test
       explanation. Verify the global SNMPv3 context preference, including a
       nonempty context only where the authorized device supports it.
 - [ ] A separately authorized safe single-object SET succeeds and reread confirms it.
-- [ ] Results, Output and Log agree on completion/failure. CSV includes the
-      expected rows, columns and missing cells.
+- [ ] Switch a table between Grid, Bindings, and Text. Select a value and
+      confirm Inspector shows the matching OID and value. Text and CSV copies
+      include the expected filtered results.
+- [ ] Results and Log agree on the request outcome. For a failed request,
+      choose Show in Log in Query Problems and confirm it selects that request.
 - [ ] Run a saved Query Macro with scalars/exact instances and table groups;
       grouped results and Stop work. Changing the connection bar does not
       retarget an existing run.
@@ -42,7 +45,8 @@ Use a deliberately safe writable object for any specifically authorized SET test
 - [ ] Refresh product MIB folders; Automatic Profiles follow the collection.
       Inspecting a different profile in Profiles does not activate it in Query.
 - [ ] Open and Verify a vendor MIB; diagnostics identify the source/line and the
-      application remains responsive. Problems are visible only inside MIBs.
+      application remains responsive. Open MIB Problems for an active profile
+      report and Operations for the outcome of a background MIB task.
 - [ ] Receive authorized v1/v2c/v3 notifications where a sender is available.
       Raw/interpreted values, warnings and Copy source IP are correct.
 - [ ] With same-username SNMPv3 credentials, an explicit Device engine ID
@@ -54,8 +58,10 @@ Use a deliberately safe writable object for any specifically authorized SET test
 
 - [ ] Preferences, Credentials and Editor Find/Replace/Go to Line remain usable
       when resized. Keyboard Navigation reaches usable content controls.
-- [ ] Restart restores window position, Query pane sizes, Inspector visibility and
-      Operations panel state. A changed monitor layout leaves the window accessible.
+- [ ] Restart restores window position, Query pane sizes, and the bottom
+      panel's visibility, height, and selected tab. A changed monitor layout
+      leaves the window accessible.
+- [ ] F1 opens the packaged offline help.
 - [ ] Close during an operation/verification and restart normally. Parser shutdown
       waits at most five seconds for parsing, then exits if needed. The trap
       listener can bind again.

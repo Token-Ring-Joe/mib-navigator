@@ -15,13 +15,15 @@ struct SnmpQueryRow
     MibResolvedObject resolved;
     Oid oid;
     Vb vb;
+    bool requestedOnly = false;
+    QString problem;
 };
 
-// What a finished (or ending) request shows. The same text feeds the Query pane, the status
-// line above the Results table and the Log, for Get, GetNext, GetBulk and Walk alike.
+// Captured rows and completion details for Results and Log. Historical protocol wording
+// remains available for diagnostics and compatibility checks; Text projects the captured rows.
 struct SnmpQueryText
 {
-    QStringList paragraphs;      // appended to the Query pane in order; the last one ends the query
+    QStringList paragraphs;      // protocol diagnostics; the last paragraph is the fallback status
     QString statusHtml;          // one-line summary; empty means the last paragraph is the summary
     QList<SnmpQueryRow> rows;    // objects to add to the Results table
     int objects = 0;

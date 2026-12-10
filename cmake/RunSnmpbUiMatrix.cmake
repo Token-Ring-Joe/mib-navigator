@@ -20,7 +20,7 @@ foreach(case IN ITEMS fractional large large-font)
     include("${CMAKE_CURRENT_LIST_DIR}/RunSnmpbLaunchSmoke.cmake")
     foreach(image IN ITEMS appearance-dark appearance-light small-window-workspace-0
                            small-window-workspace-1 small-window-workspace-2
-                           small-window-workspace-3 watch-compact)
+                           watch-compact)
         set(path "${SNMPB_SMOKE_DIR}/${image}.png")
         if(NOT EXISTS "${path}")
             message(FATAL_ERROR "UI evidence image missing: ${path}")

@@ -69,7 +69,7 @@ signals:
     void completed();
     void requestStarted(const QStringList &oids);
     // Per actual request, including unsuccessful adaptive probes/retries.
-    void requestFinished(const QString &detail, int values, bool failed, bool timeout, bool refused);
+    void requestFinished(const QString &detail, int values, bool failed, bool timeout, bool refused, bool cancelled = false);
 private:
     struct TableJob {
         int group = 0;

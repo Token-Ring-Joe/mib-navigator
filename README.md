@@ -7,9 +7,9 @@ MIB Navigator keeps what made [SnmpB](https://sourceforge.net/projects/snmpb/)
 useful, namely its tolerance of real-world and imperfect vendor MIBs, and adds a
 modern interface around it.
 
-> **Status: release candidate.** The project is in final usability and release
-> validation. Linux is validated locally; Windows and macOS are built and tested
-> by GitHub Actions.
+> **Status:** The 1.0.0 candidate is in release validation. The latest public
+> download is 1.0.0-rc.2. The features below describe this source tree. See the
+> [release notes](docs/release-notes.md) for changes since RC2.
 
 ## Download
 
@@ -110,8 +110,11 @@ After the first start, add your MIBs and pick a profile as described in
 - **SNMPv1, v2c and v3 operations.** Get, Get Next, Get Bulk, Set and Walk, with
   a responsive Stop, a global SNMPv3 context name and plain-language explanations
   of SNMPv3 refusals.
-- **Tables.** Sparse-aware table grids, decoded indexes, exact row selection and
-  CSV export.
+- **Results.** Browse sparse tables in Grid, inspect individual values in
+  Bindings, or read the response in Text. Switch between raw and interpreted
+  values, inspect a binding with its captured MIB definition, and copy filtered
+  results as text or CSV. Table queries support decoded indexes and exact row
+  selection.
 - **Query Macros.** Saved, editable query definitions that run captured
   scalar, exact-instance and table requests (all rows, fixed rows, or rows you pick
   when it runs) and show grouped results.
@@ -120,9 +123,10 @@ After the first start, add your MIBs and pick a profile as described in
   restart.
 - **Traps.** Typed notification history that is reinterpreted against the active
   profile, with Copy source IP.
-- **Search and diagnostics.** Collection-wide search by name or OID, a MIB
-  Problems view with filtering and CSV export, an asynchronous editor verifier
-  and a request log.
+- **Search and diagnostics.** Search the collection by name or OID and verify
+  files in the Editor. The shared panel contains Inspector, Operations, and Log.
+  Use Problems to review failed requests, MIB profile diagnostics, or background
+  MIB tasks with issues.
 - **Light, Dark and Follow System themes.**
 
 ## How a session works
@@ -174,8 +178,9 @@ for the full workflow.
 
 ## Documentation
 
-- [Getting started](docs/getting-started.md): a first session, from adding MIBs to
-  querying a device
+- [Getting started](docs/getting-started.md) walks through adding MIBs and
+  querying a device. In an installed 1.0.0 build, press F1 for the
+  [offline help](docs/help/index.html).
 - [Redesign plan](docs/redesign-plan.md): product direction and build order
   (authoritative)
 - [Release notes](docs/release-notes.md)

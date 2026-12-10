@@ -84,6 +84,11 @@
 #include <QPixmap>
 #include <QLabel>
 #include <QTableWidget>
+#include <QTableView>
+#include <QTextBrowser>
+#include <QMouseEvent>
+#include "queryresultsmodel.h"
+#include "workbenchshell.h"
 #include "mibenvironment.h"
 #include "mibenvironmentregistry.h"
 #include "miblibrarywidget.h"
@@ -465,6 +470,8 @@ int main( int argc, char ** argv )
                 // All files/settings here belong to the isolated smoke-test directory.
                 auto *modules = snmpb.MibModuleObj();
                 auto *button = mw.findChild<QPushButton *>("MibLibraryCheckDependencies");
+                auto *background = mw.findChild<QLabel *>("OperationsBackground");
+                auto *dock = mw.findChild<QDockWidget *>("WorkbenchBottomDock");
                 const auto before = modules->CurrentEnvironment();
                 check(before && before->profileId() == "custom.test" && button,
                       "dependency-check: the selected profile and Library action are available");
@@ -527,13 +534,19 @@ int main( int argc, char ** argv )
                         release->set_value();
                     });
                     QElapsedTimer returned; returned.start();
+                    const bool dockWasHidden = dock && dock->isHidden();
                     if (button) button->click();
                     const qint64 clickMsecs = returned.elapsed();
+                    check(background && background->text().contains("Checking Library dependencies") &&
+                          dock && dock->isHidden() == dockWasHidden,
+                          "dependency-check: Operations names the active check without opening the panel");
                     pulse.start(25); limit.start(60000); wait.exec();
                     check(clickMsecs < 500 && uiRan && browsed && pulses > 0 && longestGap < uiBudgetMsecs,
                           "dependency-check: action returns promptly and browsing stays responsive while the worker is busy");
                     check(completed && button && button->isEnabled(),
                           "dependency-check: asynchronous completion restores the action controls");
+                    check(background && !background->text().contains("Checking Library dependencies"),
+                          "dependency-check: Operations removes the finished check");
                     smoke_output << "launch-smoke: DEPENDENCY-RESPONSIVENESS click-ms=" << clickMsecs
                                  << " longest-ui-gap-ms=" << longestGap << " ui-budget-ms=" << uiBudgetMsecs
                                  << " pulses=" << pulses << Qt::endl;
@@ -748,30 +761,31 @@ int main( int argc, char ** argv )
                   !mw.findChild<QWidget *>("WorkbenchSidebar") &&
                   !mw.findChild<QAction *>("WorkbenchActivityMIBs"),
                   "the activity rail, its sidebar and its activities are gone");
-            check(mw.findChild<QDockWidget *>("WorkbenchInspectorDock") &&
+            check(!mw.findChild<QDockWidget *>("WorkbenchInspectorDock") &&
                   mw.findChild<QDockWidget *>("WorkbenchBottomDock"),
-                  "workbench Inspector and bottom panels created");
+                  "only the shared bottom dock is created");
             QTabWidget *workbenchDocuments = mw.findChild<QTabWidget *>("WorkbenchDocuments");
             QTabWidget *queryDocuments = mw.findChild<QTabWidget *>("WorkbenchQueryDocuments");
             QTabWidget *bottomTabs = mw.findChild<QTabWidget *>("WorkbenchBottomTabs");
+            QWidget *inspectorPage = mw.findChild<QWidget *>("WorkbenchMibInspector");
+            check(bottomTabs && inspectorPage && bottomTabs->indexOf(inspectorPage) >= 0 &&
+                  bottomTabs->isTabVisible(bottomTabs->indexOf(inspectorPage)),
+                  "Inspector is a shared bottom tab");
             QSplitter *treeSplitter = mw.findChild<QSplitter *>("WorkbenchTreeSplitter");
             QWidget *resultsPage = mw.findChild<QWidget *>("WorkbenchResultsPage");
-            QWidget *outputPage = mw.findChild<QWidget *>("WorkbenchOutputPage");
             check(treeSplitter && treeSplitter->count() == 2 &&
                   treeSplitter->widget(0)->isAncestorOf(snmpb.MainUI()->MIBTree) &&
                   treeSplitter->widget(0)->isAncestorOf(mw.findChild<QLineEdit *>("MibTreeFilter")) &&
                   treeSplitter->widget(1) == queryDocuments,
                   "the MIB tree and its filter are a permanent left pane beside the middle tabs");
-            check(workbenchDocuments && outputPage && queryDocuments &&
+            check(workbenchDocuments && !mw.findChild<QWidget *>("WorkbenchOutputPage") && queryDocuments &&
                   !workbenchDocuments->tabBar()->isHidden() && !workbenchDocuments->tabsClosable() &&
-                  workbenchDocuments->count() == 4 && workbenchDocuments->tabText(0) == "Query" &&
+                  workbenchDocuments->count() == 3 && workbenchDocuments->tabText(0) == "Query" &&
                   workbenchDocuments->tabText(1) == "MIBs" && workbenchDocuments->tabText(2) == "Traps" &&
-                  workbenchDocuments->tabText(3) == "Log" &&
                   queryDocuments->count() == 3 && queryDocuments->tabText(1) == "Watch" && queryDocuments->tabText(2) == "Macros" &&
                   queryDocuments->widget(0) == resultsPage && !queryDocuments->tabBar()->isHidden() &&
-                  outputPage->isAncestorOf(snmpb.MainUI()->Query) &&
-                  outputPage->isAncestorOf(mw.findChild<QPushButton *>("OutputClear")),
-                  "permanent Query, MIBs, Traps and Log tabs; Query contains Results, Watch and Macros");
+                  resultsPage->isAncestorOf(snmpb.Results()->textView()) && !mw.findChild<QPushButton *>("OutputClear"),
+                  "permanent Query, MIBs and Traps tabs; Query contains Results, Watch and Macros");
             if (smoke_macros) {
                 auto *panel = mw.findChild<QueryMacrosPanel *>("QueryMacrosPanel");
                 auto *service = snmpb.findChild<QueryMacroService *>("QueryMacroService");
@@ -845,14 +859,30 @@ int main( int argc, char ** argv )
                     mw.findChild<QAction *>("ViewResults")->trigger();
                 }
             }
-            check(bottomTabs && resultsPage && bottomTabs->count() == 2 &&
-                  bottomTabs->tabText(0) == "Output" && bottomTabs->widget(0) == outputPage &&
-                  resultsPage->isAncestorOf(mw.findChild<QTableWidget *>("StructuredQueryResults")) &&
-                  bottomTabs->tabText(1).startsWith("Problems") &&
+            auto *operationsPage = mw.findChild<QWidget *>("WorkbenchOperationsPage");
+            auto *mainStop = mw.findChild<QToolButton *>("ForegroundStop");
+            auto *operationsStop = mw.findChild<QToolButton *>("OperationsStop");
+            auto *operationsActive = mw.findChild<QLabel *>("OperationsActive");
+            auto *recentRequests = mw.findChild<QTableWidget *>("OperationsRecentRequests");
+            auto *operationsHistory = mw.findChild<QComboBox *>("OperationsHistoryKind");
+            auto *queryProblemsPage = mw.findChild<QWidget *>("WorkbenchQueryProblemsPage");
+            auto *queryProblemsTable = mw.findChild<QTableWidget *>("QueryProblemsTable");
+            check(bottomTabs && resultsPage && bottomTabs->count() == 5 &&
+                  resultsPage->isAncestorOf(mw.findChild<QTableView *>("StructuredQueryResults")) &&
+                  bottomTabs->tabText(0) == "Inspector" && bottomTabs->tabText(1) == "Operations" &&
+                  bottomTabs->tabText(2) == "Log" && bottomTabs->tabText(3).startsWith("Problems") &&
                   workbenchDocuments->widget(2) == snmpb.MainUI()->TrapsTab &&
-                  workbenchDocuments->tabText(3) == "Log" &&
-                  workbenchDocuments->widget(3) == mw.findChild<QWidget *>("WorkbenchLogPage"),
-                  "bottom panel contains Output and Problems (Problems restricted to MIBs); Traps and Log are workspaces");
+                  bottomTabs->widget(1) == operationsPage &&
+                  bottomTabs->widget(2) == mw.findChild<QWidget *>("WorkbenchLogPage") &&
+                  queryProblemsPage && bottomTabs->widget(4) == queryProblemsPage && bottomTabs->isTabVisible(4) &&
+                  !bottomTabs->isTabVisible(3),
+                  "Query offers its Problems view alongside Inspector, Operations and Log");
+            check(mainStop && mainStop->isVisibleTo(&mw) && operationsStop && operationsActive && recentRequests &&
+                  operationsHistory && operationsHistory->count() == 3 &&
+                  mainStop->defaultAction() == snmpb.MainUI()->actionStop &&
+                  operationsStop->defaultAction() == mainStop->defaultAction() &&
+                  !mainStop->isEnabled() && !operationsStop->isEnabled(),
+                  "both visible Stop controls share the existing action and are disabled when idle");
             {
                 // Problems belongs to MIBs; Library, Profiles and Editor are peers within MIBs.
                 QTabWidget *libraryTabs = snmpb.MibLibraryObj()->findChild<QTabWidget *>("MibLibraryTabs");
@@ -860,7 +890,7 @@ int main( int argc, char ** argv )
                 QLabel *problemHeading = mw.findChild<QLabel *>("WorkbenchProblemHeading");
                 check(libraryTabs && problemsPage && libraryTabs->count() == 3 && libraryTabs->tabText(2) == "Editor" &&
                       libraryTabs->widget(2) == snmpb.MainUI()->EditorTab && bottomTabs &&
-                      bottomTabs->widget(1) == problemsPage && libraryTabs->indexOf(problemsPage) < 0 &&
+                      bottomTabs->indexOf(problemsPage) >= 0 && libraryTabs->indexOf(problemsPage) < 0 &&
                       problemHeading && problemHeading->text().startsWith("Problems loading ") &&
                       problemHeading->text() != "Problems loading the active MIB profile",
                       "Problems is a bottom tab headed with the active profile's name");
@@ -875,7 +905,7 @@ int main( int argc, char ** argv )
                     QCoreApplication::processEvents();
                     check(QApplication::focusWidget() == expected, "keyboard navigation reaches the real content control");
                 };
-                focus("WorkbenchFocusDocument", mw.findChild<QTableWidget *>("StructuredQueryResults"));
+                focus("WorkbenchFocusDocument", mw.findChild<QTableView *>("StructuredQueryResults"));
                 mw.findChild<QAction *>("ViewMibLibrary")->trigger();
                 focus("WorkbenchFocusDocument", mw.findChild<QLineEdit *>("MibLibrarySearch"));
                 mw.findChild<QAction *>("ViewMibProfiles")->trigger();
@@ -887,8 +917,8 @@ int main( int argc, char ** argv )
                 mw.findChild<QAction *>("ViewWatch")->trigger();
                 focus("WorkbenchFocusDocument", mw.findChild<QTableWidget *>("WatchTable"));
                 focus("WorkbenchFocusInspector", snmpb.MainUI()->NodeInfo);
-                mw.findChild<QAction *>("ViewBottomOutput")->trigger();
-                focus("WorkbenchFocusBottom", snmpb.MainUI()->Query);
+                mw.findChild<QAction *>("ViewBottomProblems")->trigger();
+                focus("WorkbenchFocusBottom", mw.findChild<QWidget *>(mw.findChild<QWidget *>("WorkbenchProblemsPage")->property("workbenchFocusTarget").toString()));
                 mw.findChild<QAction *>("WorkbenchToggleBottom")->trigger();
                 mw.findChild<QAction *>("ViewResults")->trigger();
                 auto *target = mw.findChild<QComboBox *>("ConnectionTarget");
@@ -903,7 +933,7 @@ int main( int argc, char ** argv )
                     QApplication::sendEvent(current, &tab);
                 }
                 for (const char *name : {"ConnectionTarget", "ConnectionCredential", "ConnectionManageCredentials",
-                    "MibBrowserProfileSelector", "ConnectionDetect", "WorkbenchPanelToggle",
+                    "MibBrowserProfileSelector", "ConnectionDetect", "WorkbenchPanelToggle", "WorkbenchProblemsMenu",
                     "CollectionSearch", "MibTreeFilter", "MIBTree", "ResultsFilter", "ResultsDisplayMode",
                     "StructuredQueryResults", "NodeInfo"}) {
                     auto *control = mw.findChild<QWidget *>(name);
@@ -928,11 +958,11 @@ int main( int argc, char ** argv )
                     QApplication::sendEvent(receiver, &release);
                     QCoreApplication::processEvents();
                     QWidget *expected = QByteArray(name) == "WorkbenchFocusTarget" ? static_cast<QWidget *>(target)
-                        : mw.findChild<QTableWidget *>("StructuredQueryResults");
+                        : mw.findChild<QTableView *>("StructuredQueryResults");
                     check(QApplication::focusWidget() == expected,
                           "configured shortcut key events reach the real workbench control");
                 }
-                focus("WorkbenchFocusDocument", mw.findChild<QTableWidget *>("StructuredQueryResults"));
+                focus("WorkbenchFocusDocument", mw.findChild<QTableView *>("StructuredQueryResults"));
             }
             {
                 auto *log = snmpb.findChild<RequestLog *>();
@@ -946,6 +976,15 @@ int main( int argc, char ** argv )
                     log->finish(id, "Stopped", 0); clear->click();
                     check(log->entries().isEmpty() && !copy->isEnabled() && !clear->isEnabled(),
                           "clearing the Log restores its empty state");
+                    if (operationsHistory && recentRequests) {
+                        operationsHistory->setCurrentIndex(1);
+                        bool keptInitialLoad = false;
+                        for (int row = 0; row < recentRequests->rowCount(); ++row)
+                            keptInitialLoad |= recentRequests->item(row, 1)->text() == "Load MIB Library";
+                        check(keptInitialLoad, "Background history retains Library startup when the request Log is cleared");
+                        operationsHistory->setCurrentIndex(0);
+                        check(recentRequests->rowCount() == 0, "Query history remains empty after clearing Log");
+                    }
                 }
                 auto *filter = mw.findChild<QLineEdit *>("MibLibrarySearch");
                 auto *empty = mw.findChild<QLabel *>("MibLibraryEmptyState");
@@ -1125,7 +1164,7 @@ int main( int argc, char ** argv )
                 QAction *viewOutput = mw.findChild<QAction *>("ViewResults");
                 check(viewLibrary && viewOutput && mw.findChild<QAction *>("WorkbenchToggleBottom") &&
                       mw.findChild<QMenu *>("WorkbenchViewMenu"),
-                      "the View menu offers Results, the MIB Library and one Operations panel toggle");
+                      "the View menu offers Results, the MIB Library and one bottom panel toggle");
                 {
                     bool perTabEntry = false;
                     if (auto *viewMenu = mw.findChild<QMenu *>("WorkbenchViewMenu"))
@@ -1140,7 +1179,6 @@ int main( int argc, char ** argv )
                           "the Help action carries a valid local or online documentation URL");
                 }
                 if (viewLibrary && viewOutput) {
-                    QDockWidget *inspectorDock = mw.findChild<QDockWidget *>("WorkbenchInspectorDock");
                     QDockWidget *bottomDock = mw.findChild<QDockWidget *>("WorkbenchBottomDock");
                     const bool panelWasHidden = bottomDock && bottomDock->isHidden();
                     const int navigationTop = workbenchDocuments->mapTo(&mw, QPoint()).y();
@@ -1153,22 +1191,22 @@ int main( int argc, char ** argv )
                         smokeLibraryTabsY = libraryTabs->tabBar()->mapTo(&mw, QPoint()).y();
                     mw.grab().save(QDir(smoke_config_dir).filePath("mibs-workspace.png"));
                     QWidget *queryRow = mw.findChild<QWidget *>("QueryToolBar");
-                    check(workbenchDocuments->count() == 4 &&
+                    check(workbenchDocuments->count() == 3 &&
                           workbenchDocuments->currentWidget() == snmpb.MibLibraryObj() &&
                           workbenchDocuments->tabText(1) == "MIBs",
                           "View > MIB Library selects the permanent MIBs workspace");
-                    check(!snmpb.MainUI()->MIBTree->isVisibleTo(&mw) && inspectorDock && inspectorDock->isHidden() &&
+                    check(!snmpb.MainUI()->MIBTree->isVisibleTo(&mw) && bottomTabs->isTabVisible(bottomTabs->indexOf(inspectorPage)) &&
                           bottomDock && bottomDock->isHidden() == panelWasHidden && queryRow && !queryRow->isVisibleTo(&mw) &&
                           mw.findChild<QWidget *>("ConnectionBar")->isVisibleTo(&mw),
                           "MIBs fills the workspace; Query tools hide and shared panel state is preserved");
                     viewLibrary->trigger();
-                    check(workbenchDocuments->count() == 4, "workspace navigation does not duplicate tabs");
+                    check(workbenchDocuments->count() == 3, "workspace navigation does not duplicate tabs");
                     viewOutput->trigger();
                     QCoreApplication::processEvents();
                     check(workbenchDocuments->currentIndex() == 0 &&
-                          snmpb.MainUI()->MIBTree->isVisibleTo(&mw) && inspectorDock && !inspectorDock->isHidden() &&
+                          snmpb.MainUI()->MIBTree->isVisibleTo(&mw) && bottomTabs->currentWidget() == inspectorPage &&
                           bottomDock && bottomDock->isHidden() == panelWasHidden && queryRow && !!queryRow->isVisibleTo(&mw),
-                          "returning to Query restores tree and Inspector and preserves panel state");
+                          "returning to Query restores the tree and selects Inspector without changing panel visibility");
                     if (auto *queryTabs = mw.findChild<QTabWidget *>("WorkbenchQueryDocuments"))
                         check(smokeLibraryTabsY >= 0 && queryTabs->tabBar()->mapTo(&mw, QPoint()).y() == smokeLibraryTabsY,
                               "the Results / Watch / Macros tabs start at the same height as the MIBs Library / Profiles / Editor tabs");
@@ -1299,6 +1337,7 @@ int main( int argc, char ** argv )
                 }
                 auto *editor = snmpb.MibEditorObj();
                 auto *modules = snmpb.MibModuleObj();
+                auto *background = mw.findChild<QLabel *>("OperationsBackground");
                 const auto environmentBeforeVerify = modules->CurrentEnvironment();
                 const QString originalProfile = environmentBeforeVerify ? environmentBeforeVerify->profileId() : QString();
                 const QString originalContent = snmpb.MainUI()->MIBFile->toPlainText();
@@ -1347,19 +1386,30 @@ int main( int argc, char ** argv )
                               "Verify rejects a second operation while busy");
                         editor->VerifyMIB(); // A direct duplicate invocation must also be harmless.
                         if (changeDocument) snmpb.MainUI()->MIBFile->insertPlainText("-- edited while verifying\n");
-                        if (!profile.isEmpty()) snmpb.MibLibraryObj()->selectProfile(profile);
+                        if (!profile.isEmpty()) {
+                            snmpb.MibLibraryObj()->selectProfile(profile);
+                            check(background && background->text().contains("Preparing MIB profile") &&
+                                  background->text().contains("Verifying "),
+                                  "Operations shows the deferred profile alongside active verification");
+                        }
                         release->set_value();
                     });
                     const auto publishedBeforeClick = modules->CurrentEnvironment();
                     QElapsedTimer returned; returned.start();
                     if (verifyButton) verifyButton->click();
                     const auto clickMsecs = returned.elapsed();
+                    check(background && background->text().contains("Verifying ") &&
+                          background->text().contains(QFileInfo(smoke_mib_file).fileName()),
+                          "Operations names the captured file while verification runs");
                     check(modules->CurrentEnvironment() == publishedBeforeClick,
                           "Verify preserves the published Query environment while queued");
                     limit.start(60000); wait.exec();
                     check(clickMsecs < 500 && uiRan, "Verify returns promptly and the UI runs while its worker is gated");
                     check(completed && completions == 1 && current == !changeDocument && !editor->VerificationRunning(),
                           "Verify completes once and detects document changes");
+                    check(background && !background->text().contains("Verifying ") &&
+                          !background->text().contains("Preparing MIB profile"),
+                          "Operations clears finished verification and profile work");
                     if (profile.isEmpty()) {
                         check(publications == 0 && modules->CurrentEnvironment() == publishedBeforeClick,
                               "Verify keeps the active Environment without rebuilding or publishing it");
@@ -1371,6 +1421,22 @@ int main( int argc, char ** argv )
                                  << " changed-document=" << changeDocument << Qt::endl;
                 };
                 runVerification(true, pendingProfile);
+                if (operationsHistory && recentRequests) {
+                    operationsHistory->setCurrentIndex(1);
+                    bool obsoleteVerification = false, preparedProfile = false;
+                    for (int row = 0; row < recentRequests->rowCount(); ++row) {
+                        const QString task = recentRequests->item(row, 1)->text();
+                        const QString subject = recentRequests->item(row, 2)->text();
+                        const QString outcome = recentRequests->item(row, 3)->text();
+                        obsoleteVerification |= task == "Verify MIB" && outcome == "Superseded" &&
+                            subject == QFileInfo(smoke_mib_file).fileName();
+                        preparedProfile |= task == "Prepare MIB profile" && subject == "Verify pending selection" &&
+                            (outcome == "Completed" || outcome == "With issues");
+                    }
+                    check(obsoleteVerification && preparedProfile,
+                          "Operations retains the superseded verification and completed profile preparation");
+                    operationsHistory->setCurrentIndex(0);
+                }
                 check(editor->Diagnostics().isEmpty() && snmpb.MainUI()->MIBLogL->text().startsWith("Document changed"),
                       "Verify discards stale diagnostics and asks to check the changed document again");
                 snmpb.MainUI()->MIBFile->setPlainText(originalContent);
@@ -1702,7 +1768,7 @@ int main( int argc, char ** argv )
                     if (QAction *results = mw.findChild<QAction *>("ViewResults")) results->trigger();
                     const QList<QStringList> &records = snmpb.AgentObj()->LastTableRecords();
                     const QList<QStringList> fullTableRecords = records;
-                    check(snmpb.Results()->isTableResult() && snmpb.Results()->table()->rowCount() == records.size()-1,
+                    check(snmpb.Results()->isTableResult() && snmpb.Results()->tableView()->model()->rowCount() == records.size()-1,
                           "live-table: Results displays one grid row per instance and ignores overlapping queries");
                     if (loopbackTable && tableOid == "1.3.6.1.4.1.90001.2.1") {
                         snmpb.Results()->resize(1200, 500);
@@ -1746,15 +1812,97 @@ int main( int argc, char ** argv )
                         check(copiedResults && resultsClip == tableClip && resultsClip.count("\r\n") == 4,
                               "live-table: Copy results as CSV puts the Results table on the clipboard");
                     }
-                    if (QTableWidget *results = mw.findChild<QTableWidget *>("StructuredQueryResults")) {
+                    {
+                        auto *view = snmpb.Results()->tableView();
+                        auto *layout = mw.findChild<QComboBox *>("ResultsTableLayout");
+                        auto *proxy = qobject_cast<QSortFilterProxyModel *>(view->model());
+                        auto *model = qobject_cast<QueryResultsModel *>(proxy->sourceModel());
+                        auto *log = snmpb.findChild<RequestLog *>();
+                        const int logEntries = log ? log->entries().size() : 0;
+                        const QString outputBefore = snmpb.Results()->textContent();
+                        QString firstOid;
+                        if (const auto snapshot = model->response())
+                            for (const auto &row : snapshot->rows)
+                                for (const auto &cell : row.cells)
+                                    if (firstOid.isEmpty() && !cell.oid.isEmpty()) firstOid = cell.oid;
+                        check(layout && layout->currentIndex() == 0 && !firstOid.isEmpty(),
+                              "live-table: retained response opens in Grid with received values");
+                        if (layout && !firstOid.isEmpty()) {
+                            auto *shell = snmpb.findChild<WorkbenchShell *>();
+                            if (shell) shell->setPanelExpanded(false);
+                            mw.activateWindow();
+                            view->setFocus();
+                            QCoreApplication::processEvents();
+                            QWidget *focusBeforeInspection = mw.focusWidget();
+                            const auto cell = proxy->mapFromSource(model->indexForOid(firstOid));
+                            view->scrollTo(cell); view->doItemsLayout();
+                            const QPoint point = view->visualRect(cell).center();
+                            QMouseEvent press(QEvent::MouseButtonPress, QPointF(point),
+                                QPointF(view->viewport()->mapToGlobal(point)), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+                            QMouseEvent release(QEvent::MouseButtonRelease, QPointF(point),
+                                QPointF(view->viewport()->mapToGlobal(point)), Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+                            QApplication::sendEvent(view->viewport(), &press);
+                            QApplication::sendEvent(view->viewport(), &release);
+                            const QString inspected = snmpb.MainUI()->NodeInfo->toPlainText();
+                            auto *copyOid = mw.findChild<QToolButton *>("InspectorCopyOid");
+                            check(inspected.contains(firstOid) && inspected.contains("Received type") && copyOid &&
+                                  copyOid->property("selectedOid").toString() == firstOid,
+                                  "live-table: cell selection updates the real Inspector and Copy OID");
+                            check(shell && shell->bottomDock()->isHidden() &&
+                                  !shell->isPanelExpanded() && mw.focusWidget() == focusBeforeInspection,
+                                  "live-table: inspecting a result leaves the panel collapsed and focus in Results");
+                            if (auto *showInspector = mw.findChild<QAction *>("WorkbenchShowInspector"))
+                                showInspector->trigger();
+                            check(shell && !shell->bottomDock()->isHidden() &&
+                                  snmpb.MainUI()->NodeInfo->isVisibleTo(&mw) &&
+                                  snmpb.MainUI()->NodeInfo->toPlainText() == inspected,
+                                  "live-table: opening Inspector shows the already selected binding");
+                            if (shell) shell->setPanelExpanded(false);
+                            const auto snapshot = model->response();
+                            layout->setCurrentIndex(1);
+                            check(!model->isGrid() && model->response() == snapshot &&
+                                  view->currentIndex().data(QueryResultsPanel::OidRole).toString() == firstOid,
+                                  "live-table: Bindings uses the same response and restores the selected OID");
+                            const auto modules = snmpb.MainUI()->MIBTree->visibleModules();
+                            snmpb.MainUI()->MIBTree->setVisibleModules({});
+                            snmpb.MainUI()->MIBTree->setVisibleModules(modules);
+                            check(snmpb.MainUI()->NodeInfo->toPlainText() == inspected,
+                                  "live-table: background tree changes cannot replace captured result inspection");
+                            layout->setCurrentIndex(0);
+                            check(model->isGrid() && model->response() == snapshot &&
+                                  (!log || log->entries().size() == logEntries) &&
+                                  snmpb.Results()->textContent() == outputBefore,
+                                  "live-table: switching views preserves Output and sends no new request");
+                            auto *tree = snmpb.MainUI()->MIBTree;
+                            tree->setFocus();
+                            const auto treeCell = tree->currentIndex().isValid() ? tree->currentIndex() : tree->model()->index(0, 0);
+                            tree->scrollTo(treeCell); tree->doItemsLayout();
+                            const QPoint treePoint = tree->visualRect(treeCell).center();
+                            QMouseEvent treePress(QEvent::MouseButtonPress, QPointF(treePoint),
+                                QPointF(tree->viewport()->mapToGlobal(treePoint)), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+                            QMouseEvent treeRelease(QEvent::MouseButtonRelease, QPointF(treePoint),
+                                QPointF(tree->viewport()->mapToGlobal(treePoint)), Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+                            QApplication::sendEvent(tree->viewport(), &treePress);
+                            QApplication::sendEvent(tree->viewport(), &treeRelease);
+                            check(!snmpb.MainUI()->NodeInfo->toPlainText().contains("Received value"),
+                                  "live-table: returning to the tree restores definition inspection");
+                            const QString treeInspection = snmpb.MainUI()->NodeInfo->toPlainText();
+                            snmpb.Results()->showTable(snapshot->columns, snapshot->rows);
+                            check(snmpb.MainUI()->NodeInfo->toPlainText() == treeInspection,
+                                  "live-table: background response refresh preserves tree inspection");
+                        }
+                    }
+                    if (QTableView *results = mw.findChild<QTableView *>("StructuredQueryResults")) {
                         // Independent check: a plain Walk of the same subtree, which takes the
                         // other code path, must find exactly the objects the table shows.
-                        const auto collect = [results]() {
+                        const auto collect = [&snmpb]() {
+                            auto *model = snmpb.Results()->activeView()->model();
                             QSet<QString> oids;
-                            for (int row = 0; row < results->rowCount(); ++row)
-                                for (int column = 0; column < results->columnCount(); ++column)
-                                    if (const auto *item = results->item(row, column); item && !item->data(QueryResultsPanel::OidRole).toString().isEmpty())
-                                        oids.insert(item->data(QueryResultsPanel::OidRole).toString());
+                            for (int row = 0; row < model->rowCount(); ++row)
+                                for (int column = 0; column < model->columnCount(); ++column) {
+                                    const QString oid = model->index(row, column).data(QueryResultsPanel::OidRole).toString();
+                                    if (!oid.isEmpty()) oids.insert(oid);
+                                }
                             return oids;
                         };
                         const QSet<QString> fromTable = collect();
@@ -1770,10 +1918,10 @@ int main( int argc, char ** argv )
                         const QSet<QString> fromWalk = collect();
                         // Everything the Results table holds for the Walk (the time column varies), in
                         // arrival order, so a change to the Walk code can be compared object for object.
-                        for (int row = 0; row < results->rowCount(); ++row) {
+                        for (int row = 0; row < results->model()->rowCount(); ++row) {
                             QStringList cells;
                             for (int column = 0; column < 7; ++column)
-                                cells << (results->item(row, column) ? results->item(row, column)->text() : QString());
+                                cells << (results->model()->index(row, column).isValid() ? results->model()->index(row, column).data().toString() : QString());
                             smoke_output << "launch-smoke: LIVE-WALK-OBJECT " << cells.join(" | ") << Qt::endl;
                         }
                         if (RequestLog *walkLog = snmpb.findChild<RequestLog *>())
@@ -1867,7 +2015,7 @@ int main( int argc, char ** argv )
                                       "live-row: cancelling selection preserves previous results");
                             else {
                                 check(selected.size() == 2 && selected.first() == fullTableRecords.first() && selected.last() == wanted &&
-                                      snmpb.Results()->isTableResult() && snmpb.Results()->table()->rowCount() == 1,
+                                      snmpb.Results()->isTableResult() && snmpb.Results()->tableView()->model()->rowCount() == 1,
                                       "live-row: Results contains only the selected row with every readable column");
                                 check(!requestStatus->property("failed").toBool(), "live-row: captured target and credential survive picker changes");
                             }
@@ -1880,7 +2028,13 @@ int main( int argc, char ** argv )
                         });
                         stopPoll.start(10); stopLimit.start(10000);
                         snmpb.AgentObj()->TableRowSelectFrom(tableOid);
-                        snmpb.AgentObj()->Stop(); stopWait.exec();
+                        check(mainStop && mainStop->isVisibleTo(&mw) && mainStop->isEnabled(),
+                              "live-row: toolbar Stop is enabled during instance discovery");
+                        if (mainStop) mainStop->click();
+                        stopWait.exec();
+                        auto *log = snmpb.findChild<RequestLog *>();
+                        check(log && !log->entries().isEmpty() && log->entries().last().outcome == RequestOutcome::Stopped,
+                              "live-row: cancelling instance discovery records Stopped rather than a query problem");
                         check(!snmpb.MainUI()->actionStop->isEnabled() && requestStatus->text().contains("cancelled") &&
                               snmpb.AgentObj()->LastTableRecords() == beforeStop,
                               "live-row: Stop cancels discovery and preserves existing results");
@@ -1892,7 +2046,7 @@ int main( int argc, char ** argv )
             if (!smoke_live_target.isEmpty() && smoke_live_table.isEmpty()) {
                 QComboBox *targetBox = mw.findChild<QComboBox *>("ConnectionTarget");
                 QComboBox *credentialBox = mw.findChild<QComboBox *>("ConnectionCredential");
-                QTableWidget *results = mw.findChild<QTableWidget *>("StructuredQueryResults");
+                QTableView *results = mw.findChild<QTableView *>("StructuredQueryResults");
                 check(targetBox && credentialBox && results, "live: bar and result table exist");
                 if (targetBox && credentialBox && results) {
                     const int credentialIndex = credentialBox->findText(smoke_live_credential);
@@ -1902,10 +2056,10 @@ int main( int argc, char ** argv )
                     QEventLoop wait; QTimer limit; limit.setSingleShot(true);
                     QObject::connect(&limit, &QTimer::timeout, &wait, &QEventLoop::quit);
                     QTimer poll; QObject::connect(&poll, &QTimer::timeout, &wait, [&]() {
-                        for (int row = 0; row < results->rowCount(); ++row)
-                            for (int column = 0; column < results->columnCount(); ++column)
-                                if (results->item(row, column) &&
-                                    results->item(row, column)->text().contains("Loopback test agent")) {
+                        for (int row = 0; row < results->model()->rowCount(); ++row)
+                            for (int column = 0; column < results->model()->columnCount(); ++column)
+                                if (results->model()->index(row, column).isValid() &&
+                                    results->model()->index(row, column).data().toString().contains("Loopback test agent")) {
                                     wait.quit(); return;
                                 }
                     });
@@ -1916,12 +2070,12 @@ int main( int argc, char ** argv )
                     QLabel *requestStatus = mw.findChild<QLabel *>("StructuredQueryStatus");
                     check(queryDocuments->currentWidget() == resultsPage && results->isVisibleTo(&mw),
                           "live: starting a Get automatically selects the main Results tab");
-                    // Output keeps its text history in the bottom panel.
-                    if (QAction *viewOutput = mw.findChild<QAction *>("ViewBottomOutput")) viewOutput->trigger();
+                    // Text is a projection of the same received bindings inside Results.
+                    snmpb.Results()->showText();
                     QCoreApplication::processEvents();
-                    check(snmpb.MainUI()->Query->isVisibleTo(&mw) &&
-                          snmpb.MainUI()->Query->toPlainText().contains("Loopback test agent"),
-                          "live: the Output text in the bottom panel shows the answer");
+                    check(snmpb.Results()->textView()->isVisibleTo(&mw) &&
+                          snmpb.Results()->textContent().contains("Loopback test agent"),
+                          "live: Text in Results shows the answer");
                     if (QAction *viewResults = mw.findChild<QAction *>("ViewResults")) viewResults->trigger();
                     QCoreApplication::processEvents();
                     QWidget *resultsTab = mw.findChild<QWidget *>("WorkbenchResultsPage");
@@ -1930,28 +2084,59 @@ int main( int argc, char ** argv )
                                  << " inResultsTab=" << (resultsTab && resultsTab->isAncestorOf(results))
                                  << " statusInResultsTab=" << (requestStatus && resultsTab && resultsTab->isAncestorOf(requestStatus))
                                  << " statusText=" << (requestStatus ? requestStatus->text().isEmpty() : -1) << Qt::endl;
-                    check(results->isVisibleTo(&mw) && requestStatus && requestStatus->isVisibleTo(&mw) &&
+                    check(snmpb.Results()->textView()->isVisibleTo(&mw) && requestStatus && requestStatus->isVisibleTo(&mw) &&
                           resultsTab && resultsTab->isAncestorOf(results) &&
                           snmpb.MainUI()->MIBTree->isVisibleTo(&mw),
-                          "live: View > Results shows the Results table and its status line beside the Tree");
+                          "live: View > Results shows the selected Text projection and status line beside the Tree");
                     smoke_output << "launch-smoke: LIVE-STATUS-AFTER-GET failed=" << (requestStatus && requestStatus->property("failed").toBool())
                                  << " text=\"" << (requestStatus ? requestStatus->text() : QString()) << "\"" << Qt::endl;
                     QString found;
-                    for (int row = 0; row < results->rowCount(); ++row) {
+                    for (int row = 0; row < results->model()->rowCount(); ++row) {
                         QStringList cells;
-                        for (int column = 0; column < results->columnCount(); ++column)
-                            if (results->item(row, column)) cells << results->item(row, column)->text();
+                        for (int column = 0; column < results->model()->columnCount(); ++column)
+                            if (results->model()->index(row, column).isValid()) cells << results->model()->index(row, column).data().toString();
                         smoke_output << "launch-smoke: LIVE-RESULT " << cells.join(" | ") << Qt::endl;
                         if (cells.join(' ').contains("Loopback test agent")) found = cells.join(' ');
                     }
                     check(!found.isEmpty(), "live: the Get through the connection bar returned the agent's sysDescr");
+                    mw.findChild<QComboBox *>("ResultsTableLayout")->setCurrentIndex(0);
+                    const auto inspectBinding = [&]() {
+                        auto *proxy = qobject_cast<QSortFilterProxyModel *>(results->model());
+                        auto *model = proxy ? qobject_cast<QueryResultsModel *>(proxy->sourceModel()) : nullptr;
+                        check(model && !model->isTableResponse() && !model->values().isEmpty() && model->values().first().source,
+                              "live-bindings: the application retains typed values and their captured MIB context");
+                        if (!model || model->values().isEmpty()) return;
+                        const auto source = model->values().first().source;
+                        const QString oid = model->values().first().oid;
+                        const QString outputBefore = snmpb.Results()->textContent();
+                        auto *log = snmpb.findChild<RequestLog *>();
+                        const int logsBefore = log ? log->entries().size() : 0;
+                        results->setFocus(); results->doItemsLayout();
+                        const auto cell = proxy->mapFromSource(model->index(0, 4)); results->scrollTo(cell);
+                        const QPoint point = results->visualRect(cell).center();
+                        QMouseEvent press(QEvent::MouseButtonPress, QPointF(point),
+                            QPointF(results->viewport()->mapToGlobal(point)), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+                        QMouseEvent release(QEvent::MouseButtonRelease, QPointF(point),
+                            QPointF(results->viewport()->mapToGlobal(point)), Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+                        QApplication::sendEvent(results->viewport(), &press); QApplication::sendEvent(results->viewport(), &release);
+                        auto *copy = mw.findChild<QToolButton *>("InspectorCopyOid");
+                        check(snmpb.MainUI()->NodeInfo->toPlainText().contains(oid) && copy &&
+                              copy->property("selectedOid").toString() == oid,
+                              "live-bindings: clicking a read updates the real Inspector and Copy OID");
+                        auto *display = mw.findChild<QComboBox *>("ResultsDisplayMode");
+                        const int previous = display->currentIndex(); display->setCurrentIndex(1-previous); display->setCurrentIndex(previous);
+                        check(model->values().first().source == source && (!log || log->entries().size() == logsBefore) &&
+                              snmpb.Results()->textContent() == outputBefore,
+                              "live-bindings: value modes share storage and preserve Output without new requests");
+                    };
+                    inspectBinding();
 
                     // An object the agent answers with the wrong type: the Results table must say so.
                     QEventLoop wait2; QTimer limit2; limit2.setSingleShot(true);
                     QObject::connect(&limit2, &QTimer::timeout, &wait2, &QEventLoop::quit);
                     QTimer poll2; QObject::connect(&poll2, &QTimer::timeout, &wait2, [&]() {
-                        for (int row = 0; row < results->rowCount(); ++row)
-                            if (results->item(row, 6) && results->item(row, 6)->text().contains("Wrong type")) {
+                        for (int row = 0; row < results->model()->rowCount(); ++row)
+                            if (results->model()->index(row, 6).isValid() && results->model()->index(row, 6).data().toString().contains("Wrong type")) {
                                 wait2.quit(); return;
                             }
                     });
@@ -1959,14 +2144,14 @@ int main( int argc, char ** argv )
                     snmpb.AgentObj()->GetFrom("1.3.6.1.4.1.90001.1.0", 0);
                     wait2.exec();
                     QString warning, receivedCell;
-                    for (int row = 0; row < results->rowCount(); ++row) {
+                    for (int row = 0; row < results->model()->rowCount(); ++row) {
                         QStringList cells;
-                        for (int column = 0; column < results->columnCount(); ++column)
-                            if (results->item(row, column)) cells << results->item(row, column)->text();
+                        for (int column = 0; column < results->model()->columnCount(); ++column)
+                            if (results->model()->index(row, column).isValid()) cells << results->model()->index(row, column).data().toString();
                         smoke_output << "launch-smoke: LIVE-RESULT " << cells.join(" | ") << Qt::endl;
-                        if (results->item(row, 6) && results->item(row, 6)->text().contains("Wrong type")) {
-                            warning = results->item(row, 6)->text();
-                            receivedCell = results->item(row, 5) ? results->item(row, 5)->text() : QString();
+                        if (results->model()->index(row, 6).isValid() && results->model()->index(row, 6).data().toString().contains("Wrong type")) {
+                            warning = results->model()->index(row, 6).data().toString();
+                            receivedCell = results->model()->index(row, 5).isValid() ? results->model()->index(row, 5).data().toString() : QString();
                         }
                     }
                     check(warning.contains("Gauge32") && warning.contains("Integer32"),
@@ -1977,8 +2162,8 @@ int main( int argc, char ** argv )
                     QCoreApplication::processEvents();
                     if (QTabWidget *resultTabs = mw.findChild<QTabWidget *>("WorkbenchQueryDocuments")) {
                         int warningRows = 0;
-                        for (int row = 0; row < results->rowCount(); ++row)
-                            warningRows += results->item(row, 6) && !results->item(row, 6)->text().trimmed().isEmpty();
+                        for (int row = 0; row < results->model()->rowCount(); ++row)
+                            warningRows += results->model()->index(row, 6).isValid() && !results->model()->index(row, 6).data().toString().trimmed().isEmpty();
                         const int resultsTab = resultTabs->indexOf(mw.findChild<QWidget *>("WorkbenchResultsPage"));
                         smoke_output << "launch-smoke: RESULTS-TAB \"" << resultTabs->tabText(resultsTab) << "\"" << Qt::endl;
                         check(warningRows > 0 &&
@@ -2002,22 +2187,38 @@ int main( int argc, char ** argv )
                             singleWait.exec();
                             QEventLoop settle; QTimer::singleShot(300, &settle, &QEventLoop::quit); settle.exec();
                             smoke_output << "launch-smoke: LIVE-SINGLE " << label << " query=\""
-                                         << snmpb.MainUI()->Query->toPlainText().simplified() << "\"" << Qt::endl;
+                                         << snmpb.Results()->textContent().simplified() << "\"" << Qt::endl;
                             smoke_output << "launch-smoke: LIVE-SINGLE " << label << " status failed="
                                          << (requestStatus && requestStatus->property("failed").toBool()) << " text=\""
                                          << (requestStatus ? requestStatus->text() : QString()) << "\"" << Qt::endl;
-                            for (int row = 0; row < results->rowCount(); ++row) {
+                            for (int row = 0; row < results->model()->rowCount(); ++row) {
                                 QStringList cells;
                                 for (int column = 0; column < 7; ++column)
-                                    cells << (results->item(row, column) ? results->item(row, column)->text() : QString());
+                                    cells << (results->model()->index(row, column).isValid() ? results->model()->index(row, column).data().toString() : QString());
                                 // Results shows Module and Object.Instance in separate columns; keep the logged
                                 // form "Module::object.instance" that the scenario expectations match.
-                                if (results->columnCount() > 9 && results->item(row, 9) && !results->item(row, 9)->text().isEmpty())
-                                    cells[0] = results->item(row, 9)->text() + QStringLiteral("::") + cells[0];
+                                if (results->model()->columnCount() > 9 && results->model()->index(row, 9).isValid() && !results->model()->index(row, 9).data().toString().isEmpty())
+                                    cells[0] = results->model()->index(row, 9).data().toString() + QStringLiteral("::") + cells[0];
                                 smoke_output << "launch-smoke: LIVE-SINGLE " << label << " row " << cells.join(" | ") << Qt::endl;
                             }
                             if (singleLog && singleLog->entries().size() > before) {
-                                const RequestLogEntry &e = singleLog->entries().last();
+                                const RequestLogEntry e = singleLog->entries().last();
+                                if (e.operation == "Set") {
+                                    auto *proxy = qobject_cast<QSortFilterProxyModel *>(results->model());
+                                    auto *model = qobject_cast<QueryResultsModel *>(proxy->sourceModel());
+                                    const bool confirmed = e.outcome == RequestOutcome::Succeeded;
+                                    bool origins = !model->values().isEmpty();
+                                    for (const auto &value : model->values()) origins &= value.source &&
+                                        value.origin == (confirmed ? QueryResultValue::SetReturned : QueryResultValue::SetRequested);
+                                    check(origins, "live-set: real application distinguishes returned values from unconfirmed attempts");
+                                    const int entries = singleLog->entries().size();
+                                    snmpb.Results()->showText(); QCoreApplication::processEvents();
+                                    check(snmpb.Results()->textView()->isVisibleTo(&mw) &&
+                                          snmpb.Results()->textContent().contains(confirmed ? "Returned SET value" : "Requested SET value (unconfirmed)"),
+                                          "live-set: SET values and failures are available in Results Text");
+                                    mw.findChild<QComboBox *>("ResultsTableLayout")->setCurrentIndex(0);
+                                    check(singleLog->entries().size() == entries, "live-set: switching presentation cannot repeat a SET");
+                                }
                                 smoke_output << "launch-smoke: LIVE-SINGLE " << label << " log op=" << e.operation << " oid=" << e.oid
                                              << " result=\"" << RequestOutcomeText(e.outcome) << "\" objects=" << e.objects
                                              << " detail=\"" << e.detail << "\"" << Qt::endl;
@@ -2079,10 +2280,10 @@ int main( int argc, char ** argv )
                         snmpb.AgentObj()->WalkFrom(smoke_live_bigwalk);
                         waitForWalkEnd(120000);
                         const qint64 wholeMs = whole.elapsed();
-                        smoke_output << "launch-smoke: LIVE-BIGWALK rows=" << results->rowCount() << " ms=" << wholeMs
+                        smoke_output << "launch-smoke: LIVE-BIGWALK rows=" << results->model()->rowCount() << " ms=" << wholeMs
                                      << " longestStallMs=" << longestStall << " status=\""
                                      << (requestStatus ? requestStatus->text() : QString()) << "\"" << Qt::endl;
-                        check(results->rowCount() == 3000 && !snmpb.MainUI()->actionStop->isEnabled(),
+                        check(results->model()->rowCount() == 3000 && !snmpb.MainUI()->actionStop->isEnabled(),
                               "live: a large Walk lists every object and finishes");
                         check(longestStall < 750,
                               "live: the window stays responsive during a large Walk");
@@ -2093,13 +2294,16 @@ int main( int argc, char ** argv )
                         QEventLoop firstRows; QTimer firstRowsLimit; firstRowsLimit.setSingleShot(true);
                         QObject::connect(&firstRowsLimit, &QTimer::timeout, &firstRows, &QEventLoop::quit);
                         QTimer firstRowsPoll; QObject::connect(&firstRowsPoll, &QTimer::timeout, &firstRows, [&]() {
-                            if (results->rowCount() >= 600 || !snmpb.MainUI()->actionStop->isEnabled()) firstRows.quit();
+                            if (results->model()->rowCount() >= 600 || !snmpb.MainUI()->actionStop->isEnabled()) firstRows.quit();
                         });
                         firstRowsPoll.start(5); firstRowsLimit.start(20000);
                         firstRows.exec();
-                        const int rowsAtStop = results->rowCount();
+                        const int rowsAtStop = results->model()->rowCount();
                         QElapsedTimer stopTimer; stopTimer.start();
                         const bool stopWasAvailable = snmpb.MainUI()->actionStop->isEnabled();
+                        check(mainStop && mainStop->isEnabled() && operationsStop && operationsStop->isEnabled() &&
+                              operationsActive && operationsActive->text().contains("Running Walk"),
+                              "live: Operations identifies the running Walk and both Stop controls enable");
                         // Exercise the actual window shortcut after removing its menu entry.
                         bool escapeTriggeredStop = false;
                         const auto shortcutCheck = QObject::connect(snmpb.MainUI()->actionStop, &QAction::triggered,
@@ -2119,14 +2323,19 @@ int main( int argc, char ** argv )
                         stopWait.exec();
                         const qint64 stopMs = stopTimer.elapsed();
                         smoke_output << "launch-smoke: LIVE-STOP available=" << stopWasAvailable << " rowsAtStop=" << rowsAtStop
-                                     << " rowsAfter=" << results->rowCount() << " stopMs=" << stopMs
+                                     << " rowsAfter=" << results->model()->rowCount() << " stopMs=" << stopMs
                                      << " longestStallMs=" << longestStall << " status=\""
                                      << (requestStatus ? requestStatus->text() : QString()) << "\"" << Qt::endl;
                         check(stopWasAvailable && !snmpb.MainUI()->actionStop->isEnabled() && stopMs < 3000 &&
-                                  results->rowCount() < 3000 && requestStatus && requestStatus->text().startsWith("Stopped after"),
+                                  results->model()->rowCount() < 3000 && requestStatus && requestStatus->text().startsWith("Stopped after"),
                               "live: Stop ends a large Walk promptly and says it was stopped");
+                        check(recentRequests && recentRequests->rowCount() > 0 &&
+                              recentRequests->item(0, 1)->text() == "Walk" &&
+                              recentRequests->item(0, 3)->text() == RequestOutcomeText(RequestOutcome::Stopped),
+                              "live: Operations shows the stopped Walk among recent requests");
                         check(longestStall < 750, "live: the window stays responsive while a Walk is stopped");
                         ticker.stop();
+                        inspectBinding();
                     }
                     if (!smoke_live_walk.isEmpty()) {
                         // Walk a subtree through the same bar and count what the Results table receives.
@@ -2148,13 +2357,13 @@ int main( int argc, char ** argv )
                             QEventLoop settle; QTimer::singleShot(1500, &settle, &QEventLoop::quit); settle.exec();
                         }
                         int walkRows = 0; QStringList walked;
-                        for (int row = 0; row < results->rowCount(); ++row) {
+                        for (int row = 0; row < results->model()->rowCount(); ++row) {
                             ++walkRows;
-                            walked << (results->item(row, 2) ? results->item(row, 2)->text() : QString());
+                            walked << (results->model()->index(row, 2).isValid() ? results->model()->index(row, 2).data().toString() : QString());
                         }
                         smoke_output << "launch-smoke: LIVE-WALK rows=" << walkRows << " oids=" << walked.join(",")
                                      << " stopEnabled=" << snmpb.MainUI()->actionStop->isEnabled()
-                                     << " queryText=\"" << snmpb.MainUI()->Query->toPlainText().left(300).replace('\n', ' ') << "\"" << Qt::endl;
+                                     << " queryText=\"" << snmpb.Results()->textContent().left(300).replace('\n', ' ') << "\"" << Qt::endl;
                         if (RequestLog *shownLog = snmpb.findChild<RequestLog *>())
                             for (const RequestLogEntry &e : shownLog->entries())
                                 smoke_output << "launch-smoke: LIVE-LOG op=" << e.operation << " target=" << e.target << " identity=\""
@@ -2164,10 +2373,15 @@ int main( int argc, char ** argv )
                                      << " text=\"" << (requestStatus ? requestStatus->text() : QString()) << "\"" << Qt::endl;
                         check(walkRows >= 1 && !neededStop && !snmpb.MainUI()->actionStop->isEnabled(),
                               "live: Walk lists the subtree and finishes");
+                        inspectBinding();
                     }
                     if (smoke_live_core) {
                         // Nothing is listening here: the failure must be visible above the table, not only on the Raw tab.
                         targetBox->setEditText("127.0.0.1:1");
+                        auto *shell = snmpb.findChild<WorkbenchShell *>();
+                        const bool panelWasExpanded = shell && shell->isPanelExpanded();
+                        QWidget *beforeQueryProblem = bottomTabs->currentWidget();
+                        const int problemsBefore = queryProblemsTable ? queryProblemsTable->rowCount() : 0;
                         QEventLoop deadWait; QTimer deadLimit; deadLimit.setSingleShot(true);
                         QObject::connect(&deadLimit, &QTimer::timeout, &deadWait, &QEventLoop::quit);
                         QTimer deadPoll; QObject::connect(&deadPoll, &QTimer::timeout, &deadWait, [&]() {
@@ -2179,6 +2393,50 @@ int main( int argc, char ** argv )
                         smoke_output << "launch-smoke: LIVE-STATUS-DEAD-PORT text=\"" << (requestStatus ? requestStatus->text() : QString()) << "\"" << Qt::endl;
                         check(requestStatus && requestStatus->property("failed").toBool() && !requestStatus->text().isEmpty(),
                               "live: a request that gets no answer shows an error line above the Results table");
+                        check(queryProblemsTable && queryProblemsTable->rowCount() == problemsBefore + 1 &&
+                              queryProblemsTable->item(problemsBefore, 2)->text() == "127.0.0.1:1" &&
+                              queryProblemsTable->item(problemsBefore, 5)->text() == RequestOutcomeText(RequestOutcome::TimedOut) &&
+                              shell && shell->isPanelExpanded() == panelWasExpanded && bottomTabs->currentWidget() == beforeQueryProblem,
+                              "live: Query Problems receives the captured timeout without opening or selecting the panel");
+                        if (auto *button = mw.findChild<QToolButton *>("WorkbenchProblemsMenu"); button && button->menu()) {
+                            auto *queryLink = button->menu()->actions().value(0);
+                            check(button->isVisibleTo(&mw) && queryLink && queryLink->isEnabled(),
+                                  "live: the timeout makes the connection bar Problems menu actionable");
+                            if (queryLink) queryLink->trigger();
+                            check(shell && shell->isPanelExpanded() && bottomTabs->currentWidget() == queryProblemsPage,
+                                  "live: selecting Query problems from the connection bar opens the timeout report");
+                            auto *filter = mw.findChild<QLineEdit *>("QueryProblemsFilter");
+                            auto *showInLog = mw.findChild<QPushButton *>("QueryProblemsShowInLog");
+                            auto *log = snmpb.findChild<RequestLog *>();
+                            auto *logTable = mw.findChild<QTableWidget *>("RequestLogTable");
+                            check(filter && showInLog && queryProblemsTable && log && logTable &&
+                                  !showInLog->isEnabled(), "live: Show in Log needs a selected failure");
+                            if (filter && showInLog && queryProblemsTable && log && logTable) {
+                                filter->setText("127.0.0.1:1");
+                                queryProblemsTable->selectRow(0);
+                                const auto *failure = queryProblemsTable->item(0, 0);
+                                const int requestsBefore = log->entries().size();
+                                if (failure) {
+                                    const auto id = failure->data(Qt::UserRole);
+                                    showInLog->click();
+                                    const auto *selected = logTable->item(logTable->currentRow(), 0);
+                                    check(bottomTabs->currentWidget() == mw.findChild<QWidget *>("WorkbenchLogPage") &&
+                                          selected && selected->isSelected() && selected->data(Qt::UserRole) == id &&
+                                          log->entries().size() == requestsBefore &&
+                                          filter->text() == "127.0.0.1:1",
+                                          "live: Show in Log selects the exact request, preserves the filter and sends nothing");
+                                } else {
+                                    check(false, "live: the filter retains the timeout");
+                                }
+                                filter->clear();
+                            }
+                            if (shell) {
+                                shell->showBottomPage(beforeQueryProblem);
+                                shell->setPanelExpanded(panelWasExpanded);
+                            }
+                        } else {
+                            check(false, "live: the connection bar offers a Problems menu");
+                        }
                         targetBox->setEditText(smoke_live_target);
 
                         // The Log tab recorded all of that, and nothing secret.
@@ -2186,6 +2444,19 @@ int main( int argc, char ** argv )
                         QTableWidget *logTable = mw.findChild<QTableWidget *>("RequestLogTable");
                         check(requestLog && logTable && logTable->rowCount() == requestLog->entries().size() &&
                               requestLog->entries().size() >= 3, "live: the Log tab lists every request");
+                        if (shell) {
+                            auto *workspace = workbenchDocuments->currentWidget();
+                            QWidget *previousPage = bottomTabs->currentWidget();
+                            const bool wasExpanded = shell->isPanelExpanded();
+                            auto *viewLog = mw.findChild<QAction *>("ViewLog");
+                            if (viewLog) viewLog->trigger();
+                            QCoreApplication::processEvents();
+                            check(!shell->bottomDock()->isHidden() && logTable && logTable->isVisibleTo(&mw) &&
+                                  workbenchDocuments->currentWidget() == workspace,
+                                  "live: View Log reveals the populated table beside the current workspace");
+                            if (previousPage) shell->showBottomPage(previousPage);
+                            shell->setPanelExpanded(wasExpanded);
+                        }
                         if (requestLog) {
                             const QString expectedIdentity = smoke_live_credential.contains("SNMPv1") ? "SNMPv1" : "SNMPv2c";
                             bool okGet = false, timedOut = false, leaked = false;
@@ -2293,7 +2564,7 @@ int main( int argc, char ** argv )
                             targetBox->setEditText("127.0.0.1:1");   // the bar no longer points at the agent
                             if (QAction *viewWatch = mw.findChild<QAction *>("ViewWatch")) viewWatch->trigger();
                             if (QAction *viewLibrary = mw.findChild<QAction *>("ViewMibLibrary")) viewLibrary->trigger();
-                            if (auto *panel = mw.findChild<QDockWidget *>("WorkbenchBottomDock")) panel->hide();
+                            if (auto *shell = snmpb.findChild<WorkbenchShell *>()) shell->setPanelExpanded(false);
                             QEventLoop watchWait; QTimer watchLimit; watchLimit.setSingleShot(true);
                             QObject::connect(&watchLimit, &QTimer::timeout, &watchWait, &QEventLoop::quit);
                             QTimer watchPoll; QObject::connect(&watchPoll, &QTimer::timeout, &watchWait, [&]() {
@@ -2482,9 +2753,10 @@ int main( int argc, char ** argv )
                                       "macro-run: background delivery preserves selected group/workspace and restores Stop");
                                 mw.findChild<QAction *>("ViewResults")->trigger(); groups->setCurrentIndex(0);
                                 const auto csv = snmpb.Results()->csvRecords();
-                                check(results->rowCount() == 27 && snmpb.Results()->warningCount() == 13 && csv.size() == 28 &&
-                                      results->item(0, 4)->text() == "42" && !results->item(25, 4)->text().isEmpty(),
+                                check(results->model()->rowCount() == 27 && snmpb.Results()->warningCount() == 13 && csv.size() == 28 &&
+                                      results->model()->index(0, 4).data().toString() == "42" && !results->model()->index(25, 4).data().toString().isEmpty(),
                                       "macro-run: captured MIB warnings, received values and failed entries remain visible and exportable");
+                                inspectBinding();
                                 bool capturedLogs = log->entries().size() == logsBefore + run.requests;
                                 for (int i = logsBefore; i < log->entries().size(); ++i) {
                                     const auto &entry = log->entries()[i];
@@ -2504,6 +2776,16 @@ int main( int argc, char ** argv )
                                     macroService->putEntry(stopId, entry);
                                 }
                                 macroPanel->selectMacro(stopId);
+                                if (auto *viewMacros = mw.findChild<QAction *>("ViewMacros")) viewMacros->trigger();
+                                auto *shell = snmpb.findChild<WorkbenchShell *>();
+                                QWidget *previousPanelPage = bottomTabs->currentWidget();
+                                const bool panelWasExpanded = shell && shell->isPanelExpanded();
+                                if (auto *viewOperations = mw.findChild<QAction *>("ViewOperations"))
+                                    viewOperations->trigger();
+                                check(shell && bottomTabs->currentWidget() == operationsPage &&
+                                      operationsStop && operationsStop->isVisibleTo(&mw) &&
+                                      queryDocuments->currentWidget() == macroPanel,
+                                      "macro-run: Operations opens beside Macros");
                                 QObject stopContext;
                                 QObject::connect(runner, &QueryMacroRunner::requestStarted, &stopContext, [&](const QStringList &) {
                                     log->clear();
@@ -2516,12 +2798,19 @@ int main( int argc, char ** argv )
                                         const auto *activity = mw.findChild<QLabel *>("WorkbenchActivityStatus");
                                         check(activity && activity->text().contains("1 running"),
                                               "macro-run: operation remains visible between completed and queued batches");
-                                        snmpb.MainUI()->actionStop->trigger();
+                                        check(operationsActive && operationsActive->text().contains("Stopped macro") &&
+                                              operationsStop && operationsStop->isEnabled(),
+                                              "macro-run: Operations retains the running Macro after clearing Log");
+                                        if (operationsStop) operationsStop->click();
                                     });
                                 runButton->click();
                                 check(await([&] { return !runner->isBusy(); }) && runner->snapshot().state == QueryMacroRunState::Stopped &&
                                       runner->snapshot().requests == 1 && runner->snapshot().valueCount() == 8 && !snmpb.AgentObj()->ForegroundQueryBusy(),
                                       "macro-run: Stop preserves the first batch and prevents later requests");
+                                if (shell) {
+                                    if (previousPanelPage) shell->showBottomPage(previousPanelPage);
+                                    shell->setPanelExpanded(panelWasExpanded);
+                                }
                                 macroService->remove(stopId);
                                 check(!macroService->dirty(), "macro-run: task-owned definitions leave no unsaved close prompt");
                                 // Invalid connections must preserve the current Results snapshot.
@@ -3038,11 +3327,13 @@ int main( int argc, char ** argv )
             if (smoke_live_target.isEmpty() && !smoke_mib_file.isEmpty()) {
                 auto *tabs = mw.findChild<QTabWidget *>("WorkbenchDocuments");
                 auto *header = mw.findChild<QWidget *>("CurrentDeviceContext");
-                auto *bottom = mw.findChild<QDockWidget *>("WorkbenchBottomDock");
                 const QSize previousSize = mw.size();
                 const int previousTab = tabs ? tabs->currentIndex() : 0;
-                const bool bottomHidden = bottom && bottom->isHidden();
-                if (bottom) bottom->hide();
+                auto *shell = snmpb.findChild<WorkbenchShell *>();
+                const bool expanded = shell && shell->isPanelExpanded();
+                // Collapse through the owner; directly hiding a MIB-only dock does not
+                // change its remembered expanded state when the workspace changes.
+                if (shell) shell->setPanelExpanded(false);
                 int navigationY = -1;
                 for (int page = 0; tabs && page < tabs->count(); ++page) {
                     tabs->setCurrentIndex(page); QCoreApplication::processEvents();
@@ -3077,7 +3368,7 @@ int main( int argc, char ** argv )
                     mw.grab().save(QDir(smoke_config_dir).filePath(QString("small-window-workspace-%1.png").arg(page)));
                 }
                 if (tabs) tabs->setCurrentIndex(previousTab);
-                if (bottom) bottom->setVisible(!bottomHidden);
+                if (shell) shell->setPanelExpanded(expanded);
                 mw.resize(previousSize); QCoreApplication::processEvents();
             }
             // Actual Editor dialogs: action/default-button behavior and compact layout.

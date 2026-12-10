@@ -28,6 +28,7 @@
 #include "mibselection.h"
 #include "agentrequestselection.h"
 #include "connectionmodel.h"
+#include "requestlog.h"
 #include "snmprequestconfig.h"
 #include "snmprequestcontext.h"
 #include "snmptableasyncrunner.h"
@@ -93,7 +94,7 @@ private:
     ConnectionBar *connectionBar = nullptr;
     class RequestLog *requestLog = nullptr;
     quint64 activeLogId = 0;
-    void finishLog(const QString &resultHtml, int objectCount);
+    void finishLog(const QString &resultHtml, int objectCount, RequestOutcome outcome = RequestOutcome::Running);
     quint64 startLog(const QString &name, const SnmpRequestConfig &config, const QString &oid);
     mutable ConnectionError lastConnectionError = ConnectionError::None;
     void QueryTableFrom(const QString &oid, bool selectInstance);

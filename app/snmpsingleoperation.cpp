@@ -23,6 +23,7 @@ SnmpSingleResult SnmpSingleOperation::execute(ISnmpTransport &transport) const
 
     const SnmpTransportResult response = transport.execute(request);
     SnmpSingleResult result;
+    if (requestContext.operation() == SnmpRequestOperation::Set) result.requested = requestVarbinds;
     result.status = response.status;
     result.pdu = response.pdu;
     result.transportStatus = response.transportStatus;

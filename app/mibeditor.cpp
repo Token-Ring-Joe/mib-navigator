@@ -523,7 +523,8 @@ void MibEditor::VerifyMIB(void)
         LoadedFile.isEmpty() ? QString() : QFileInfo(LoadedFile).absolutePath(), level);
     s->MainUI()->actionVerifyMIB->setEnabled(!verificationRunning);
     validationLevel->setEnabled(!verificationRunning);
-    if (!verificationRunning)
+    if (verificationRunning) emit VerificationStarted();
+    else
         s->MainUI()->MIBLogL->setText(tr("Verification could not start. Wait for the current MIB check to finish."));
 }
 
@@ -533,8 +534,11 @@ void MibEditor::CompleteVerification(const MibEngineValidationResult &result, in
     verificationRunning = false;
     validationLevel->setEnabled(true);
     s->TabSelected();
+    const QString fileName = verifiedFile.isEmpty() ? tr("Unsaved editor content") : QFileInfo(verifiedFile).fileName();
     if (documentGeneration != verifiedGeneration || LoadedFile != verifiedFile) {
-        s->MainUI()->MIBLogL->setText(tr("Document changed during verification. Verify again to check the current content."));
+        const QString detail = tr("Document changed during verification. Verify again to check the current content.");
+        s->MainUI()->MIBLogL->setText(detail);
+        emit VerificationReported({tr("Verify MIB"), fileName, MibTaskOutcome::Superseded, detail});
         emit VerificationFinished(false);
         return;
     }
@@ -559,11 +563,15 @@ void MibEditor::CompleteVerification(const MibEngineValidationResult &result, in
                           .arg(tr("%n warnings", "", num_warning))
                           .arg(tr("%n infos", "", num_info))
                           ;
-    s->MainUI()->MIBLogL->setText(result.stagingError.isEmpty() ? stop_msg :
-        tr("Verification failed: %1").arg(result.stagingError));
+    const QString detail = result.stagingError.isEmpty() ? stop_msg
+        : tr("Verification failed: %1").arg(result.stagingError);
+    s->MainUI()->MIBLogL->setText(detail);
     DiagnosticLogger::log("MIB", tr("Editor verification paths=%1 errors=%2 warnings=%3 elapsed_ms=%4")
         .arg(pathCount).arg(num_error).arg(num_warning).arg(result.elapsedMilliseconds));
 
+    const auto outcome = !result.stagingError.isEmpty() ? MibTaskOutcome::Failed
+        : (num_error || num_warning) ? MibTaskOutcome::Issues : MibTaskOutcome::Completed;
+    emit VerificationReported({tr("Verify MIB"), fileName, outcome, detail});
     emit VerificationFinished(true);
 }
 

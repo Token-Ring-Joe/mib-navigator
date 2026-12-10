@@ -34,8 +34,7 @@
 #include <QVBoxLayout>
 #include <QDateTime>
 #include <QFontDatabase>
-#include <QTableWidget>
-#include <QTableWidgetItem>
+#include <QTableView>
 
 #include "mibview.h"
 #include "agent.h"
@@ -67,9 +66,9 @@
 #define TRAP_TIMER_MSEC 100
 
 namespace {
-QTableWidget *structuredResults(Snmpb *snmpb)
+QTableView *structuredResults(Snmpb *snmpb)
 {
-    return snmpb->MainUI()->Query->window()->findChild<QTableWidget *>(
+    return snmpb->Results()->window()->findChild<QTableView *>(
         QStringLiteral("StructuredQueryResults"));
 }
 
@@ -79,7 +78,7 @@ QTableWidget *structuredResults(Snmpb *snmpb)
 // Progress/selection notices must not finish a query or claim that an empty reply arrived.
 void presentRequestStatus(Snmpb *snmpb, const QString &html, int objects, bool completed = true)
 {
-    auto *label = snmpb->MainUI()->Query->window()->findChild<QLabel *>(
+    auto *label = snmpb->Results()->window()->findChild<QLabel *>(
         QStringLiteral("StructuredQueryStatus"));
     if (!label) return;
     const bool error = html.contains(QStringLiteral("color=red"));
@@ -88,11 +87,7 @@ void presentRequestStatus(Snmpb *snmpb, const QString &html, int objects, bool c
     text = text.simplified();
     if (completed && !error && objects == 0)
         text += QObject::tr(" The device returned no objects.");
-    label->setText(text);
-    label->setProperty("failed", error);
-    label->setToolTip(text);
-    label->style()->unpolish(label);
-    label->style()->polish(label);
+    snmpb->Results()->setOutcome(text, error);
     label->setVisible(!completed || error || objects == 0 || !snmpb->Results() || !snmpb->Results()->isTableResult());
     if (completed && snmpb->Results()) snmpb->Results()->finishQuery();
 }
@@ -102,28 +97,6 @@ void clearStructuredResults(Snmpb *snmpb)
     if (snmpb->Results()) snmpb->Results()->beginQuery(QString(), QString());
 }
 
-QueryResultValue resultValue(const MibResolvedObject &resolved, const Oid &oid, const Vb &vb)
-{
-    QueryResultValue value;
-    value.oid = QString::fromLatin1(oid.get_printable());
-    value.object = resolved.node && !resolved.node->qualifiedName.isEmpty() ? resolved.node->qualifiedName
-        : resolved.node ? resolved.node->name : value.oid;
-    value.instance = resolved.instanceSuffix.join('.');
-    value.syntax = resolved.node ? (!resolved.node->syntaxName.isEmpty() ? resolved.node->syntaxName : resolved.node->typeId)
-        : SnmpSyntaxName(vb.get_syntax());
-    const MibValueCheck check = CheckMibValue(resolved, vb);
-    value.type = check.receivedType; value.raw = check.rawValue;
-    value.interpreted = RenderMibValue(resolved, vb);
-    value.received = check.rawValue == check.receivedType ? check.receivedType
-        : QStringLiteral("%1: %2").arg(check.receivedType, check.rawValue);
-    value.warnings = check.warnings.join(QStringLiteral("  "));
-    value.time = QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss.zzz"));
-    return value;
-}
-void appendStructuredResult(Snmpb *snmpb, const MibResolvedObject &resolved, const Oid &oid, const Vb &vb)
-{
-    if (snmpb->Results()) snmpb->Results()->appendValue(resultValue(resolved, oid, vb));
-}
 
 }
 
@@ -161,7 +134,6 @@ Agent::Agent(Snmpb *snmpb, bool offline_mode)
         if (s->Results()) s->Results()->beginGroups(tr("Macro: %1").arg(run.name),
             tr("Target: %1  |  Credential: %2  |  MIB Profile: %3  |  Started: %4")
                 .arg(run.target, run.credential, run.profile, run.started.toString(Qt::ISODateWithMs)));
-        s->MainUI()->Query->append(tr("Macro started: %1").arg(run.name).toHtmlEscaped());
         stop = false; s->MainUI()->actionStop->setEnabled(true); emit StartWalk(true);
     });
     connect(macroRunner, &QueryMacroRunner::requestStarted, this, [this](const QStringList &oids) {
@@ -169,12 +141,12 @@ Agent::Agent(Snmpb *snmpb, bool offline_mode)
         const auto &run = macroRunner->snapshot();
         const QString description = macroRunner->requestDescription();
         activeLogId = requestLog->begin(description.isEmpty() ? tr("Macro %1 / Objects and values / GET").arg(run.name) : description,
-            run.target, run.credential, oids.join(QStringLiteral(", ")));
+            run.target, run.credential, oids.join(QStringLiteral(", ")), RequestOrigin::Foreground);
     });
     connect(macroRunner, &QueryMacroRunner::requestFinished, this,
-        [this](const QString &detail, int count, bool failed, bool timeout, bool refused) {
+        [this](const QString &detail, int count, bool failed, bool timeout, bool refused, bool cancelled) {
             if (requestLog && activeLogId) requestLog->finish(activeLogId, detail.toHtmlEscaped(), count,
-                refused ? RequestOutcome::Refused : timeout ? RequestOutcome::TimedOut
+                cancelled ? RequestOutcome::Stopped : refused ? RequestOutcome::Refused : timeout ? RequestOutcome::TimedOut
                 : failed ? RequestOutcome::Failed : RequestOutcome::Succeeded);
             activeLogId = 0;
         });
@@ -219,8 +191,6 @@ Agent::Agent(Snmpb *snmpb, bool offline_mode)
     connect(macroRunner, &QueryMacroRunner::changed, this, &Agent::PresentMacroResult);
     connect(macroRunner, &QueryMacroRunner::completed, this, [this] {
         if (s->Results()) s->Results()->finishQuery();
-        const auto &run = macroRunner->snapshot();
-        s->MainUI()->Query->append(run.summary().toHtmlEscaped());
         activeRequestContext.reset(); s->MainUI()->actionStop->setEnabled(false); emit StartWalk(false);
     });
     walkRunner = new SnmpWalkAsyncRunner(this);
@@ -626,7 +596,7 @@ quint64 Agent::startLog(const QString &name, const SnmpRequestConfig &config, co
               config.securityLevel == 2 ? QStringLiteral("authPriv")
               : config.securityLevel == 1 ? QStringLiteral("authNoPriv") : QStringLiteral("noAuthNoPriv"))
         : config.version == SnmpRequestVersion::V1 ? QStringLiteral("SNMPv1") : QStringLiteral("SNMPv2c");
-    return requestLog->begin(name, QStringLiteral("%1:%2").arg(config.address, config.port), identity, oid);
+    return requestLog->begin(name, QStringLiteral("%1:%2").arg(config.address, config.port), identity, oid, RequestOrigin::Foreground);
 }
 
 void Agent::BeginRequest(const SnmpRequestConfig &config,
@@ -698,18 +668,8 @@ void Agent::PresentMacroResult()
         QueryResultGroup group; group.id = source.id; group.name = source.name; group.status = source.problem;
         if (source.isTable) {
             group.isTable = true;
-            for (const auto &column : source.table.columns) group.columns << column.name;
-            for (const SnmpTableRow &row : source.table.rows) {
-                QueryResultTableRow gridRow; gridRow.instance = row.instance; gridRow.index = row.indexText;
-                for (int i = 0; i < group.columns.size(); ++i) {
-                    if (i >= row.cells.size() || !row.cells[i].available) { gridRow.cells.append(QueryResultValue{}); continue; }
-                    Vb vb = row.cells[i].varbind; Oid oid = source.table.columns[i].oid, instanceOid;
-                    vb.get_oid(instanceOid);
-                    if (instanceOid.len() == 0) instanceOid = oid;
-                    gridRow.cells.append(resultValue(ResolveMibObject(run.environment, instanceOid), instanceOid, vb));
-                }
-                group.rows.append(gridRow);
-            }
+            const auto response = CaptureQueryTable(source.table);
+            group.columns = response.columns; group.rows = response.rows;
             groups.append(group);
             continue;
         }
@@ -718,8 +678,7 @@ void Agent::PresentMacroResult()
             QueryResultValue value;
             const Oid oid(read.oid.toLatin1().constData());
             if (read.value) {
-                value = resultValue(ResolveMibObject(run.environment, oid), oid, *read.value);
-                value.time = read.received.toString(QStringLiteral("HH:mm:ss.zzz"));
+                value = CaptureQueryValue(run.environment, oid, *read.value, read.received);
             } else { value.oid = read.oid; value.object = read.oid; value.problem = read.problem; }
             value.id = read.id;
             if (!read.label.isEmpty()) value.object = read.label;
@@ -727,13 +686,14 @@ void Agent::PresentMacroResult()
         }
         groups.append(group);
     }
+    if (s->Results()) s->Results()->setRequestTotals(run.requests, run.valueCount());
     if (s->Results()) s->Results()->updateGroups(groups, run.summary(),
         run.state == QueryMacroRunState::Partial || run.state == QueryMacroRunState::Failed || run.state == QueryMacroRunState::Refused);
 }
 
-void Agent::finishLog(const QString &resultHtml, int objectCount)
+void Agent::finishLog(const QString &resultHtml, int objectCount, RequestOutcome outcome)
 {
-    if (requestLog && activeLogId) requestLog->finish(activeLogId, resultHtml, objectCount);
+    if (requestLog && activeLogId) requestLog->finish(activeLogId, resultHtml, objectCount, outcome);
     activeLogId = 0;
 }
 
@@ -951,11 +911,9 @@ void Agent::WalkFrom(const QString& oid)
     delete pdu;
 
     // Clear the Query window ...
-    s->MainUI()->Query->clear();
     clearStructuredResults(s);
     HoldResultSorting();
     lastTable.clear();
-    s->MainUI()->Query->append(tr("<font color=black>-----SNMP query started-----</font>"));
 
     // Clear some global vars
     requests = 0;
@@ -971,7 +929,6 @@ void Agent::WalkFrom(const QString& oid)
                            std::make_unique<SnmpPlusTransport>(requestConfig)))
     {
         msg = tr("<font color=red>The walk could not be started.</font>");
-        s->MainUI()->Query->append(msg);
         presentRequestStatus(s, msg, 0);
         finishLog(msg, 0);
         activeRequestContext.reset();
@@ -986,17 +943,14 @@ void Agent::PresentWalkBatch(const QVector<Vb> &batch)
 {
     const MibEnvironmentPtr environment =
         activeRequestContext ? activeRequestContext->environment() : MibEnvironmentPtr{};
-    QStringList lines;
+    QList<QueryResultValue> values; values.reserve(batch.size());
     for (const Vb &vb : batch)
     {
         const Oid oid = vb.get_oid();
         ++objects;
-        const auto resolved = ResolveMibObject(environment, oid);
-        appendStructuredResult(s, resolved, oid, vb);
-        lines << FormatObjectLine(objects, resolved, oid, vb);
+        values.append(CaptureQueryValue(environment, oid, vb));
     }
-    if (!lines.isEmpty())
-        s->MainUI()->Query->append(lines.join(QStringLiteral("<br>")));
+    if (s->Results()) s->Results()->appendValues(values);
 }
 
 void Agent::PresentWalkResult(const SnmpWalkResult &result)
@@ -1062,12 +1016,8 @@ void Agent::RunSingleRequest(const QString& oid, bool usevblist, SnmpRequestOper
     delete pdu;
 
     // Clear the Query window ...
-    s->MainUI()->Query->clear();
     clearStructuredResults(s);
     lastTable.clear();
-    s->MainUI()->Query->append(operation == SnmpRequestOperation::Set
-        ? tr("<font color=black>-----SNMP set started-----</font>")
-        : tr("<font color=black>-----SNMP query started-----</font>"));
 
     // Clear some global vars
     requests = 0;
@@ -1080,7 +1030,6 @@ void Agent::RunSingleRequest(const QString& oid, bool usevblist, SnmpRequestOper
                              std::make_unique<SnmpPlusTransport>(requestConfig)))
     {
         msg = tr("<font color=red>The request could not be started.</font>");
-        s->MainUI()->Query->append(msg);
         presentRequestStatus(s, msg, 0);
         finishLog(msg, 0);
         activeRequestContext.reset();
@@ -1105,16 +1054,20 @@ void Agent::PresentSingleResult(const SnmpSingleResult &result)
 void Agent::FinishQuery(const SnmpQueryText &text, bool restoreControls)
 {
     HoldResultSorting();
-    for (const SnmpQueryRow &row : text.rows)
-        appendStructuredResult(s, row.resolved, row.oid, row.vb);
+    QList<QueryResultValue> values; values.reserve(text.rows.size());
+    const bool set = activeRequestContext && activeRequestContext->operation() == SnmpRequestOperation::Set;
+    for (const SnmpQueryRow &row : text.rows) {
+        const auto origin = !set ? QueryResultValue::Received : row.requestedOnly ? QueryResultValue::SetRequested : QueryResultValue::SetReturned;
+        auto value = CaptureQueryValue(row.resolved.environment, row.oid, row.vb, QDateTime::currentDateTime(), origin);
+        value.problem = row.problem;
+        values.append(std::move(value));
+    }
+    if (s->Results()) { s->Results()->appendValues(values); s->Results()->setRequestTotals(text.requests, text.objects); }
     ReleaseResultSorting();
     const QString last = text.paragraphs.isEmpty() ? QString() : text.paragraphs.last();
-    for (int i = 0; i + 1 < text.paragraphs.size(); ++i)
-        s->MainUI()->Query->append(text.paragraphs.at(i));
     const QString summary = text.statusHtml.isEmpty() ? last : text.statusHtml;
     presentRequestStatus(s, summary, text.objects);
     finishLog(summary, text.objects);
-    s->MainUI()->Query->append(last);
     if (restoreControls) {
         emit StartWalk(false);
         s->MainUI()->actionStop->setEnabled(false);
@@ -1195,7 +1148,7 @@ void Agent::QueryTableFrom(const QString &oid, bool selectInstance)
         TableNodeValidation::Valid)
     {
         const QString error = tr("<font color=red>Abort, not a table or row entry</font>");
-        s->MainUI()->Query->append(error); presentRequestStatus(s, error, 0);
+        presentRequestStatus(s, error, 0);
         return;
     }
    
@@ -1205,7 +1158,7 @@ void Agent::QueryTableFrom(const QString &oid, bool selectInstance)
         if (!RenderEnvironmentNodeOid(rowNode, &poid))
         {
             const QString error = tr("<font color=red>Abort, not a table or row entry</font>");
-            s->MainUI()->Query->append(error); presentRequestStatus(s, error, 0);
+            presentRequestStatus(s, error, 0);
             return;
         }
     }
@@ -1258,10 +1211,8 @@ void Agent::QueryTableFrom(const QString &oid, bool selectInstance)
 
 void Agent::StartTableQuery(const SnmpRequestContext &context, const SnmpTablePlan &plan, const QString &oid)
 {
-    s->MainUI()->Query->clear();
     clearStructuredResults(s);
     lastTable.clear();
-    s->MainUI()->Query->append(tr("<font color=black>-----SNMP query started-----</font>"));
     const QString title = plan.instance.isEmpty() ? tr("Table ") : tr("Table row %1 · ").arg(plan.instance);
     if (s->Results()) s->Results()->beginQuery(title + RenderMibOid(context.environment(), Oid(oid.toLatin1().constData())), oid);
     s->MainUI()->actionStop->setEnabled(true);
@@ -1280,52 +1231,27 @@ void Agent::PresentTableResult(const SnmpTableResult &result)
 {
     bool anyIndexText = false;
     for (const SnmpTableRow &row : result.rows) anyIndexText |= !row.indexText.isEmpty();
-    QString output = tr("<table border=\"1\"><tr bgcolor=yellow><td>Instance</td>");
+    // The old record snapshot is retained only for independent traversal verification.
     QStringList header{tr("Instance")};
     if (anyIndexText) header << tr("Index");
-    for (const SnmpTableColumn &column : result.columns)
-    {
-        output += QString("<td>%1</td>").arg(column.name);
-        header << column.name;
-    }
-    output += QString("</tr>");
-    lastTable.clear();
-    lastTable.append(header);
-    QList<QueryResultTableRow> grid;
-    QStringList columnNames;
-    for (const auto &column : result.columns) columnNames << column.name;
-    for (const SnmpTableRow &row : result.rows)
-    {
-        output += QString("<tr><td bgcolor=pink>%1%2</td>").arg(
-            row.instance,
-            row.indexText.isEmpty() ? QString()
-                                    : QString("<br>%1").arg(row.indexText.toHtmlEscaped()));
-        QueryResultTableRow gridRow; gridRow.instance = row.instance; gridRow.index = row.indexText;
+    for (const auto &column : result.columns) header << column.name;
+    lastTable = {header};
+    for (const auto &row : result.rows) {
         QStringList record{row.instance};
         if (anyIndexText) record << row.indexText;
-        for (int i = 0; i < qMin(row.cells.size(), result.columns.size()); ++i)
-        {
-            if (!row.cells[i].available)
-            {
-                output += tr("<td>not available</td>");
-                record << QString(); gridRow.cells.append(QueryResultValue{});
-                continue;
-            }
-            Vb vb = row.cells[i].varbind;
-            Oid oid = result.columns[i].oid;
-            Oid instanceOid;
-            vb.get_oid(instanceOid);
-            if (instanceOid.len() == 0) instanceOid = oid;
-            gridRow.cells.append(resultValue(ResolveMibObject(result.environment, instanceOid), instanceOid, vb));
-            const QString value = RenderMibValue(ResolveMibObject(result.environment,oid),vb);
-            output += QString("<td>%1</td>").arg(value.toHtmlEscaped());
-            record << value;
+        for (int i = 0; i < result.columns.size(); ++i) {
+            if (i >= row.cells.size() || !row.cells[i].available) record << QString();
+            else record << RenderMibValue(ResolveMibObject(result.environment, result.columns[i].oid), row.cells[i].varbind);
         }
-        lastTable.append(record); grid.append(gridRow);
-        output += QString("</tr>");
+        lastTable.append(record);
     }
-    if (s->Results()) s->Results()->showTable(columnNames, grid);
-    output += QString("</table>");
+    if (s->Results()) {
+        const auto response = CaptureQueryTable(result);
+        s->Results()->showTable(response.columns, response.rows);
+        int bindings = 0;
+        for (const auto &row : response.rows) for (const auto &cell : row.cells) bindings += !cell.oid.isEmpty();
+        s->Results()->setRequestTotals(result.requests, bindings);
+    }
     QString ending;
     if (result.status == SnmpOperationStatus::Cancelled)
         ending = tr("<font color=red>Operation cancelled</font><br>");
@@ -1340,16 +1266,12 @@ void Agent::PresentTableResult(const SnmpTableResult &result)
         ending = tr("<font color=red>No response received</font><br>");
     if (!result.problem.isEmpty())
         ending += tr("<font color=red>%1</font><br>").arg(result.problem.toHtmlEscaped());
-    output += ending;
-    output += tr("-----SNMP query finished-----<br>");
-    output += QString("<font color=#009000>Total # of rows = %1<br>")
-                  .arg(result.rows.size());
-    s->MainUI()->Query->append(output);
     const QString summary = result.requestedInstance.isEmpty() ? tr("Table: %1 row(s).").arg(result.rows.size())
         : tr("Table row %1: %2 row(s).").arg(result.requestedInstance).arg(result.rows.size());
     presentRequestStatus(s, ending.isEmpty() ? summary : summary + QLatin1Char(' ') + ending,
                          result.rows.size());
-    finishLog(ending.isEmpty() ? summary : summary + QLatin1Char(' ') + ending, result.rows.size());
+    finishLog(ending.isEmpty() ? summary : summary + QLatin1Char(' ') + ending, result.rows.size(),
+        result.status == SnmpOperationStatus::Cancelled ? RequestOutcome::Stopped : RequestOutcome::Running);
     tableQueryPending = false;
     s->MainUI()->actionStop->setEnabled(false);
     emit StartWalk(false);
@@ -1379,7 +1301,8 @@ void Agent::PresentInstanceResult(const SnmpInstanceResult &result)
         outcome = tr("<font color=red>The device has no instances of this object.</font>");
     else
         outcome = tr("%1 instance(s) found.").arg(result.instances.size());
-    finishLog(outcome, result.instances.size());
+    finishLog(outcome, result.instances.size(),
+        result.status == SnmpOperationStatus::Cancelled ? RequestOutcome::Stopped : RequestOutcome::Running);
     if (result.status != SnmpOperationStatus::Complete || result.instances.isEmpty()) {
         if (rowContext) tableQueryPending = false;
         presentRequestStatus(s, outcome, result.instances.size());

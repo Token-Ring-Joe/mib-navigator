@@ -1,6 +1,8 @@
 #ifndef MIBLIBRARYWIDGET_H
 #define MIBLIBRARYWIDGET_H
 
+#include "mibactivity.h"
+
 #include "miblibrary.h"
 #include "mibprofile.h"
 #include "mibrecords.h"
@@ -91,11 +93,15 @@ public:
     // Names of the profiles whose environment contains a module (shown in the collection view).
     void setProfilesContaining(std::function<QStringList(const QString &)> lookup) { profilesContaining = std::move(lookup); }
     bool operationRunning() const { return dependencyCheckRunning || catalogRefreshInProgress || !downloadQueue.isEmpty(); }
+    QStringList activeTasks() const;
+    QString retryBlockReason(const MibTaskRetry &retry) const;
+    void retryTask(const MibTaskRetry &retry);
     void showWorkspaceMode(int mode);   // 0 Library, 1 Profiles, 2 Editor
     void setEditorPage(QWidget *page);
 signals:
     void workspaceModeChanged(int mode);
     void activityChanged();
+    void taskCompleted(const MibTaskCompletion &completion);
     void openModuleRequested(const QString &path);
     void profilesChanged();
     void profileSelectionChanged(const QString &id, const MibEffectivePlan &plan);
@@ -106,6 +112,7 @@ private slots:
     void downloadSelected(bool loadAfter = false);
     void downloadNext();
     void refreshCatalog();
+    void startDependencyCheck();
     void showCurrentInfo();
     void openCurrentModule();
     void importFiles();
@@ -226,6 +233,9 @@ private:
     QLabel *dependencyCheckSummary;
     QPushButton *downloadButton;
     QPushButton *installDependenciesButton;
+    QPushButton *localRefresh;
+    QPushButton *checkDependencies;
+    QPushButton *importButton;
     QPushButton *refreshButton;
     QPushButton *openProfileFolderButton;
     QLabel *profileSource;

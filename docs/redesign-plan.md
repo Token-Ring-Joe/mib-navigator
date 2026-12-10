@@ -5,7 +5,66 @@ product direction and build order. Where older design documents in `docs/`
 disagree with it, this document wins. Standing engineering rules remain in
 `AGENTS.md`.
 
-## Current checkpoint — 2026-11-29
+## Approved Results milestones — 2026-11-30
+
+The owner approved options 2 and 3 from the GUI architecture review and authorized
+this first implementation milestone: retain Grid as the default for table queries,
+add Bindings as a projection of the same captured response, and inspect selected
+cells in the existing right-hand Inspector. Typed values and the immutable MIB
+context are retained; switching presentation must not send another request. Existing
+CSV, filtering, numeric sorting, Watch, sparse/partial tables and macro table groups
+must continue working. The owner accepted this table milestone and authorized the
+next batch: extend the same typed capture and presentation model to Get, GetNext,
+GetBulk, streamed Walk and scalar Macro reads. Selected bindings use the existing
+Inspector with their captured MIB context; Macro failures retain their explanation
+in either value mode and duplicate-OID reads keep selection by read identity.
+Streamed Walks insert bounded batches without resetting the model. One QTableView
+now presents scalar bindings and both table projections.
+
+The owner accepted the binding milestone and authorized the next Results batch
+(2026-12-01): Text from the same captured bindings, SET response/attempt parity,
+and Output retirement after transcript coverage is present in Results. Text uses
+the same filter and value mode, renders incrementally, offers Copy Text and value
+inspection, and never sends requests. Successful SETs show returned values;
+rejected, unanswered and unconfirmed SETs retain the requested values with explicit
+unconfirmed labels and failure details. An unanswered SET never implies that the
+device did not apply it.
+
+Output is retired from the application. Results owns response text and outcomes.
+The bottom panel hosts Inspector, Operations, and Log across Query, MIBs, and Traps.
+Problems shows failed foreground requests in Query and profile diagnostics in MIBs
+when there is a report. Tree and result selections
+update Inspector without opening the panel or taking
+focus. Panel height, visibility, and the selected shared tab are restored on restart.
+An explicit Problems selection is remembered in MIBs. Operations shows the active
+foreground SNMP query and recent foreground outcomes from the same session Log.
+Stop in the connection bar and Operations uses the existing cancellation action
+for Walk, table, instance lookup, and Macro. Operations also lists active MIB
+profile preparation, Editor verification, and Library work. This activity uses
+the same signals and state as the connection bar count. The Operations history
+selector shows either foreground query outcomes or recent background MIB outcomes
+reported by the MIB task owners. Background history is kept for this session.
+Operations can retry a failed Library dependency check against the same collection
+or fetch the IANA catalog again. Only an explicit click starts the task.
+Query Problems derives failed, timed-out, and refused requests from the session Log.
+New failures update the count without opening the panel. The connection bar's
+Problems menu links to Query Problems, the current MIB profile report, and
+background MIB problems with a count for each. Query Problems can be filtered by
+operation, target, OID, outcome, or detail. Copy report follows that filter.
+Show in Log selects the exact request from Query Problems in the shared Log.
+Incoming requests leave the selected Log row in view.
+Operations offers a Background MIB problems view of its existing history for
+failed tasks and tasks with issues, with the same Retry rules.
+
+### Results Grid polish — owner feedback, 2026-12-01
+
+- New Grid layouts fit column headers and a bounded sample of values. Long values
+  have a fitted width limit, and users can drag a header edge for more room.
+  The header menu offers **Fit columns to contents** for the current filtered rows.
+- Grid has visible cell borders, like the old Output screen. Bindings keeps its
+  alternating rows.
+
+## Earlier release checkpoint — 2026-11-29
 
 Phase 4 / step 20 release readiness is active. Query Macros milestones 1–4 are
 implemented, including table groups and retirement of Multiple Varbinds. Log is
@@ -20,7 +79,7 @@ implemented at runtime `88647fa0`: unpublished handoff, complete native launch
 smoke, extracted-package workflows, scaled keyboard/theme checks and responsive,
 cancellable password work. Complete Debug **83/83**, native Linux/Windows/macOS
 **83/83 each**, Release focused **15/15**, strict credential ASAN **3/3** and all
-five goldens pass. Current results and exact artifacts are recorded in
+five goldens pass. That checkpoint's results and artifacts are recorded in
 [the validation report](release-readiness-validation.md).
 Native physical desktop/lab acceptance, naming clearance and authorized release
 actions remain. Historical checkpoints below preserve their earlier evidence;

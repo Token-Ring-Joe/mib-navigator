@@ -238,46 +238,6 @@
               </item>
              </layout>
             </item>
-            <item>
-             <widget class="ThemedTextEdit" name="Query">
-              <property name="enabled">
-               <bool>true</bool>
-              </property>
-              <property name="sizePolicy">
-               <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-                <horstretch>0</horstretch>
-                <verstretch>0</verstretch>
-               </sizepolicy>
-              </property>
-              <property name="frameShape">
-               <enum>QFrame::WinPanel</enum>
-              </property>
-              <property name="frameShadow">
-               <enum>QFrame::Plain</enum>
-              </property>
-              <property name="verticalScrollBarPolicy">
-               <enum>Qt::ScrollBarAlwaysOn</enum>
-              </property>
-              <property name="horizontalScrollBarPolicy">
-               <enum>Qt::ScrollBarAlwaysOn</enum>
-              </property>
-              <property name="autoFormatting">
-               <set>QTextEdit::AutoNone</set>
-              </property>
-              <property name="undoRedoEnabled">
-               <bool>false</bool>
-              </property>
-              <property name="lineWrapMode">
-               <enum>QTextEdit::NoWrap</enum>
-              </property>
-              <property name="readOnly">
-               <bool>true</bool>
-              </property>
-              <property name="overwriteMode">
-               <bool>false</bool>
-              </property>
-             </widget>
-            </item>
            </layout>
           </widget>
          </widget>
@@ -1049,7 +1009,10 @@
     <bool>false</bool>
    </property>
    <property name="text">
-    <string>Stop Walk</string>
+    <string>Stop</string>
+   </property>
+   <property name="toolTip">
+    <string>Stop the current Walk, table query, instance lookup, or Macro (Esc)</string>
    </property>
    <property name="shortcut">
     <string>Esc</string>
@@ -1091,7 +1054,6 @@
   <tabstop>TabW</tabstop>
   <tabstop>MIBTree</tabstop>
   <tabstop>NodeInfo</tabstop>
-  <tabstop>Query</tabstop>
   <tabstop>MIBFile</tabstop>
   <tabstop>MIBLog</tabstop>
   <tabstop>TrapLog</tabstop>

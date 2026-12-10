@@ -617,14 +617,14 @@ endif()
 #      missing object over v2c with endOfMibView, which shows nothing.
 if(SNMPB_PYTHON)
     set(single_common
-        "LIVE-SINGLE get query=\"-----SNMP query started----- 1: mib-2\\.1\\.1\\.0 Loopback test agent \\(not a real device\\) -----SNMP query finished----- Total # of Requests = 1 Total # of Objects = 1\""
+        "LIVE-SINGLE get query=.*OID: 1\\.3\\.6\\.1\\.2\\.1\\.1\\.1\\.0.*Loopback test agent"
         "LIVE-SINGLE get status failed=0 text=\"Finished: 1 object\\(s\\) in 1 request\\(s\\)\\.\""
         "LIVE-SINGLE get log op=Get oid=1\\.3\\.6\\.1\\.2\\.1\\.1\\.1\\.0 result=\"OK\" objects=1"
         "LIVE-SINGLE getnext status failed=0 text=\"Finished: 1 object\\(s\\) in 1 request\\(s\\)\\.\""
         "LIVE-SINGLE getnext log op=GetNext oid=1\\.3\\.6\\.1\\.2\\.1\\.1\\.1 result=\"OK\" objects=1"
         "LIVE-SINGLE getbulk log op=GetBulk oid=1\\.3\\.6\\.1\\.2\\.1\\.1 result=\"OK\" objects="
-        "LIVE-SINGLE set query=\"-----SNMP set started----- 1: mib-2\\.1\\.5\\.0 renamed-by-set -----SNMP set finished-----\""
-        "LIVE-SINGLE set status failed=0 text=\"1: mib-2\\.1\\.5\\.0 renamed-by-set SNMP set finished\""
+        "LIVE-SINGLE set query=.*Returned SET value.*renamed-by-set.*SET confirmed"
+        "LIVE-SINGLE set status failed=0 text=\"SET confirmed: 1 returned value\\(s\\)\\.\""
         "LIVE-SINGLE set log op=Set oid=1\\.3\\.6\\.1\\.2\\.1\\.1\\.5\\.0 result=\"OK\" objects=1"
         "LIVE-SINGLE set-readback row SNMPv2-SMI::mib-2\\.1\\.5\\.0 \\| 1\\.5\\.0 \\| 1\\.3\\.6\\.1\\.2\\.1\\.1\\.5\\.0 \\|  \\| renamed-by-set "
         "LIVE-SINGLE set-unknown log op=Set oid=1\\.3\\.6\\.1\\.2\\.1\\.1\\.99\\.0 result=\"Failed\" objects=1")
@@ -635,21 +635,21 @@ if(SNMPB_PYTHON)
                "LIVE-SINGLE getbulk status failed=0 text=\"Finished: 10 object\\(s\\) in 1 request\\(s\\)\\.\""
                "LIVE-SINGLE getbulk row GOOD-MIB::goodCount\\.4\\.101\\.116\\.104\\.49 \\| 4\\.101\\.116\\.104\\.49 "
                "LIVE-SINGLE get-missing status failed=0 text=\"Finished: 0 object\\(s\\) in 1 request\\(s\\)\\. The device returned no objects\\.\""
-               "LIVE-SINGLE set-readonly status failed=1 text=\"ERROR on varbind #1: mib-2\\.1\\.1\\.0 notWritable: this object cannot be changed \\(SNMP error 17\\) SNMP set finished\""
-               "LIVE-SINGLE set-wrongtype status failed=1 text=\"ERROR on varbind #1: mib-2\\.1\\.5\\.0 wrongType: the value has the wrong data type for this object \\(SNMP error 7\\) SNMP set finished\""
-               "LIVE-SINGLE set-wrongvalue status failed=1 text=\"ERROR on varbind #1: goodValue\\.0 wrongValue: the device does not accept this value for this object \\(SNMP error 10\\) SNMP set finished\""
-               "LIVE-SINGLE set-unknown status failed=1 text=\"ERROR on varbind #1: mib-2\\.1\\.99\\.0 noAccess: this community or user is not allowed to change this object \\(SNMP error 6\\) SNMP set finished\""
+               "LIVE-SINGLE set-readonly status failed=1 text=\"SET rejected at binding 1: notWritable: this object cannot be changed \\(SNMP error 17\\)\""
+               "LIVE-SINGLE set-wrongtype status failed=1 text=\"SET rejected at binding 1: wrongType: the value has the wrong data type for this object \\(SNMP error 7\\)\""
+               "LIVE-SINGLE set-wrongvalue status failed=1 text=\"SET rejected at binding 1: wrongValue: the device does not accept this value for this object \\(SNMP error 10\\)\""
+               "LIVE-SINGLE set-unknown status failed=1 text=\"SET rejected at binding 1: noAccess: this community or user is not allowed to change this object \\(SNMP error 6\\)\""
         REJECT "FAIL")
     run_scenario(live-single-Smoke-lab-SNMPv1 REQUIRE_EXIT_ZERO LIVE LIVE_SINGLE
         LIVE_CREDENTIAL "Smoke lab - SNMPv1"
         FILES "Prod/GOOD-MIB=GOOD_MIB" ROOTS "GOOD-MIB@Prod/GOOD-MIB"
         EXPECT ${single_common}
                "LIVE-SINGLE getbulk status failed=0 text=\"Finished: 1 object\\(s\\) in 1 request\\(s\\)\\.\""
-               "LIVE-SINGLE get-missing query=\"-----SNMP query started----- ERROR on varbind #1: mib-2\\.1\\.9\\.0 SNMP: Variable does not exist -----SNMP query finished-----"
-               "LIVE-SINGLE set-readonly status failed=1 text=\"ERROR on varbind #1: mib-2\\.1\\.1\\.0 readOnly: this object cannot be changed \\(SNMP error 4\\) SNMP set finished\""
-               "LIVE-SINGLE set-wrongtype status failed=1 text=\"ERROR on varbind #1: mib-2\\.1\\.5\\.0 badValue: "
-               "LIVE-SINGLE set-unknown status failed=1 text=\"ERROR on varbind #1: mib-2\\.1\\.99\\.0 noSuchName: the device does not have this object \\(SNMP error 2\\) SNMP set finished\""
-               "LIVE-SINGLE getnext-end query=\"-----SNMP query started----- ERROR on varbind #1: goodMIB\\.9\\.9 SNMP: Variable does not exist"
+               "LIVE-SINGLE get-missing query=\".*ERROR on varbind #1: mib-2\\.1\\.9\\.0 SNMP: Variable does not exist"
+               "LIVE-SINGLE set-readonly status failed=1 text=\"SET rejected at binding 1: readOnly: this object cannot be changed \\(SNMP error 4\\)\""
+               "LIVE-SINGLE set-wrongtype status failed=1 text=\"SET rejected at binding 1: badValue: "
+               "LIVE-SINGLE set-unknown status failed=1 text=\"SET rejected at binding 1: noSuchName: the device does not have this object \\(SNMP error 2\\)\""
+               "LIVE-SINGLE getnext-end query=\".*ERROR on varbind #1: goodMIB\\.9\\.9 SNMP: Variable does not exist"
         REJECT "FAIL")
 endif()
 

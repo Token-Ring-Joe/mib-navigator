@@ -259,9 +259,9 @@ MibLibraryWidget::MibLibraryWidget(const QStringList &paths,
     for (const QString &state : {tr("Ready"), tr("Available"), tr("Missing dependency"),
                                  tr("Conflict"), tr("Resolved conflict"), tr("Invalid"), tr("Failed")})
         statusFilter->addItem(state);
-    auto *localRefresh = new QPushButton(tr("Refresh"), this);
+    localRefresh = new QPushButton(tr("Refresh"), this);
     localRefresh->setObjectName("MibLibraryRefresh");
-    auto *checkDependencies = new QPushButton(tr("Check Dependencies"), this);
+    checkDependencies = new QPushButton(tr("Check Dependencies"), this);
     checkDependencies->setObjectName("MibLibraryCheckDependencies");
     checkDependencies->setToolTip(tr("Check dependencies across the entire Library. Checked rows control the dependency preview."));
     refreshButton = new QPushButton(tr("Refresh Catalog"), this);
@@ -325,7 +325,7 @@ MibLibraryWidget::MibLibraryWidget(const QStringList &paths,
     installDependenciesButton = new QPushButton(tr("Download and Add to Active Profile"), this);
     installDependenciesButton->setObjectName("MibLibraryInstallWithDependencies");
     selection->addWidget(selectedCount); selection->addStretch();
-    auto *importButton = new QPushButton(tr("Import Files..."), inventoryPage);
+    importButton = new QPushButton(tr("Import Files..."), inventoryPage);
     importButton->setObjectName("MibLibraryImportFiles");
     selection->addWidget(importButton);
 
@@ -709,40 +709,7 @@ MibLibraryWidget::MibLibraryWidget(const QStringList &paths,
             !callbacks.retryLegacyProfiles(profiles, &migrationError) &&
             !migrationError.isEmpty()) setStatusText(migrationError);
     });
-    connect(checkDependencies, &QPushButton::clicked, this, [this, checkDependencies, localRefresh, importButton]() {
-        if (!callbacks.checkDependencies || dependencyCheckRunning ||
-            catalogRefreshInProgress || !downloadQueue.isEmpty()) return;
-        dependencyCheckRunning = true;
-        emit activityChanged();
-        checkDependencies->setEnabled(false);
-        localRefresh->setEnabled(false);
-        importButton->setEnabled(false);
-        refreshButton->setEnabled(false);
-        updateSelectionUi();
-        checkDependencies->setText(tr("Checking…"));
-        setStatusText(tr("Checking dependencies across the entire Library… You can keep browsing."));
-        QPointer<MibLibraryWidget> guard(this);
-        const MibLibraryService librarySnapshot = library;
-        const QStringList pathsSnapshot = bundledPaths;
-        const MibCatalog catalogSnapshot = catalog;
-        auto prepared = std::make_shared<QList<MibLibraryRecord>>();
-        callbacks.checkDependencies(
-            [prepared, librarySnapshot, pathsSnapshot, catalogSnapshot](const QList<MibModuleRecord> &localRecords) {
-                *prepared = librarySnapshot.inventory(pathsSnapshot, catalogSnapshot, localRecords);
-            }, [guard, prepared, checkDependencies, localRefresh, importButton](const QString &error) {
-            if (!guard) return;
-            guard->dependencyCheckRunning = false;
-            emit guard->activityChanged();
-            checkDependencies->setEnabled(true);
-            checkDependencies->setText(tr("Check Dependencies"));
-            localRefresh->setEnabled(true);
-            importButton->setEnabled(true);
-            guard->refreshButton->setEnabled(true);
-            guard->updateSelectionUi();
-            guard->refreshImpl(true, prepared.get());
-            guard->setStatusText(error.isEmpty() ? tr("Library dependency check complete") : error);
-        });
-    });
+    connect(checkDependencies, &QPushButton::clicked, this, &MibLibraryWidget::startDependencyCheck);
     connect(openRoot, &QPushButton::clicked, this, &MibLibraryWidget::openLibraryRoot);
     connect(importButton, &QPushButton::clicked, this, &MibLibraryWidget::importFiles);
     connect(openProfileFolderButton, &QPushButton::clicked, this, &MibLibraryWidget::openProfileFolder);
@@ -804,17 +771,28 @@ MibLibraryWidget::MibLibraryWidget(const QStringList &paths,
             catalogRefreshInProgress = false;
             setOperationActive(false);
             QString error; MibCatalog refreshed;
+            if (result.cancelled) {
+                setIanaStatusText(tr("IANA catalog refresh cancelled. The previous catalog was kept."));
+                emit taskCompleted({tr("Refresh IANA catalog"), {}, MibTaskOutcome::Cancelled, ianaStatus->text()});
+                return;
+            }
             if (!result.error.isEmpty() ||
                 !IanaMibSourceProvider::parseIndex(result.content, &refreshed, &error)) {
                 sourceStatusText = tr("IANA refresh failed — using cached catalog: %1")
                     .arg(result.error.isEmpty() ? error : result.error);
-                refresh(); DiagnosticLogger::log("MIB", sourceStatusText); return;
+                refresh(); DiagnosticLogger::log("MIB", sourceStatusText);
+                emit taskCompleted({tr("Refresh IANA catalog"), {}, MibTaskOutcome::Failed, sourceStatusText,
+                                    {MibRetryAction::RefreshIanaCatalog, {}}});
+                return;
             }
             MibCatalogCacheInfo info{QDateTime::currentDateTimeUtc(),
                 IanaMibSourceProvider::id(), IanaMibSourceProvider::indexUrl().toString()};
             if (!MibCatalogCache::save(catalogCachePath(), refreshed, info, &error)) {
                 sourceStatusText = tr("IANA refresh could not be cached — using prior catalog: %1").arg(error);
-                refresh(); DiagnosticLogger::log("MIB", sourceStatusText); return;
+                refresh(); DiagnosticLogger::log("MIB", sourceStatusText);
+                emit taskCompleted({tr("Refresh IANA catalog"), {}, MibTaskOutcome::Failed, sourceStatusText,
+                                    {MibRetryAction::RefreshIanaCatalog, {}}});
+                return;
             }
             catalog = refreshed;
             sourceStatusText = tr("IANA current — refreshed %1 — %n modules", nullptr,
@@ -822,9 +800,20 @@ MibLibraryWidget::MibLibraryWidget(const QStringList &paths,
                 .arg(info.refreshedAt.toLocalTime().toString(Qt::ISODate));
             refresh();
             setIanaStatusText(sourceStatusText);
+            emit taskCompleted({tr("Refresh IANA catalog"), {}, MibTaskOutcome::Completed, sourceStatusText});
             return;
         }
-        const QString module = downloadQueue.isEmpty() ? QString() : downloadQueue.takeFirst();
+        if (downloadQueue.isEmpty()) return;
+        const QString module = downloadQueue.takeFirst();
+        if (result.cancelled) {
+            const QString detail = tr("Download cancelled after %n file(s) were installed.", nullptr, completedDownloads);
+            downloadQueue.clear();
+            setOperationActive(false);
+            refresh();
+            setIanaStatusText(detail);
+            emit taskCompleted({tr("Download MIB files"), module, MibTaskOutcome::Cancelled, detail});
+            return;
+        }
         const MibCatalogEntry *found = catalog.find(module); QString error;
         MibCatalogEntry entry = found ? *found : MibCatalogEntry{};
         const auto scanned = MibImportScanner::scan(result.content);
@@ -845,7 +834,9 @@ MibLibraryWidget::MibLibraryWidget(const QStringList &paths,
             const QString visibleFailure = status->text();
             downloadQueue.clear();
             setOperationActive(false); refresh();
-            setIanaStatusText(visibleFailure); return;
+            setIanaStatusText(visibleFailure);
+            emit taskCompleted({tr("Download MIB files"), module, MibTaskOutcome::Failed, visibleFailure});
+            return;
         }
         sessionState.succeed(module);
         ++completedDownloads;
@@ -872,6 +863,7 @@ void MibLibraryWidget::beginInitialRefresh(quint64 generation)
 {
     if (initialReady) { emit initialRefreshFinished(0, 0); return; }
     initialGeneration = generation;
+    emit activityChanged();
     waitingForInitialPlan = bool(callbacks.libraryGeneration);
     const QList<MibModuleRecord> localRecords = callbacks.localInventory
         ? callbacks.localInventory() : QList<MibModuleRecord>{};
@@ -968,6 +960,9 @@ void MibLibraryWidget::publishInitialChunk(quint64 generation)
     ++counters.profilePopulations;
     showCurrentInfo();
     updateSelectionUi();
+    emit activityChanged();
+    emit taskCompleted({tr("Load MIB Library"), {}, MibTaskOutcome::Completed,
+                        tr("%n modules in library", nullptr, records.size())});
     emit initialRefreshFinished(initialPreparationMs, initialPublicationTimer.elapsed());
 }
 
@@ -997,9 +992,71 @@ QString MibLibraryWidget::catalogCachePath() const
     return QDir(MibCollection::legacyManagedRoot()).filePath("cache/catalog-v1.json");
 }
 
+void MibLibraryWidget::startDependencyCheck()
+{
+    if (!callbacks.checkDependencies || operationRunning()) return;
+    dependencyCheckRunning = true;
+    emit activityChanged();
+    checkDependencies->setEnabled(false);
+    localRefresh->setEnabled(false);
+    importButton->setEnabled(false);
+    refreshButton->setEnabled(false);
+    updateSelectionUi();
+    checkDependencies->setText(tr("Checking…"));
+    setStatusText(tr("Checking dependencies across the entire Library… You can keep browsing."));
+    const QPointer<MibLibraryWidget> guard(this);
+    const MibLibraryService librarySnapshot = library;
+    const QStringList pathsSnapshot = bundledPaths;
+    const MibCatalog catalogSnapshot = catalog;
+    auto prepared = std::make_shared<QList<MibLibraryRecord>>();
+    callbacks.checkDependencies(
+        [prepared, librarySnapshot, pathsSnapshot, catalogSnapshot](const QList<MibModuleRecord> &localRecords) {
+            *prepared = librarySnapshot.inventory(pathsSnapshot, catalogSnapshot, localRecords);
+        }, [guard, prepared, root = librarySnapshot.rootPath()](const QString &error) {
+            if (!guard) return;
+            guard->dependencyCheckRunning = false;
+            emit guard->activityChanged();
+            guard->checkDependencies->setEnabled(true);
+            guard->checkDependencies->setText(tr("Check Dependencies"));
+            guard->localRefresh->setEnabled(true);
+            guard->importButton->setEnabled(true);
+            guard->refreshButton->setEnabled(true);
+            guard->updateSelectionUi();
+            guard->refreshImpl(true, prepared.get());
+            guard->setStatusText(error.isEmpty() ? tr("Library dependency check complete") : error);
+            emit guard->taskCompleted({tr("Check Dependencies"), {}, error.isEmpty()
+                ? MibTaskOutcome::Completed : MibTaskOutcome::Failed,
+                error.isEmpty() ? tr("See the MIB Library for dependency results.") : error,
+                error.isEmpty() ? MibTaskRetry{} : MibTaskRetry{MibRetryAction::CheckDependencies, root}});
+        });
+}
+
+QString MibLibraryWidget::retryBlockReason(const MibTaskRetry &retry) const
+{
+    if (retry.action == MibRetryAction::None) return tr("This task has no Retry action.");
+    if (retry.action == MibRetryAction::CheckDependencies) {
+        if (!callbacks.checkDependencies) return tr("Dependency checking is unavailable.");
+        if (retry.libraryRoot.isEmpty() || QDir::cleanPath(retry.libraryRoot) != QDir::cleanPath(library.rootPath()))
+            return tr("The Library location has changed. Start a new check from the MIB Library.");
+    }
+    if (operationRunning() || refreshRunning || (initialGeneration && !initialReady))
+        return tr("Wait for the current Library task to finish.");
+    return {};
+}
+
+void MibLibraryWidget::retryTask(const MibTaskRetry &retry)
+{
+    if (!retryBlockReason(retry).isEmpty()) return;
+    switch (retry.action) {
+    case MibRetryAction::CheckDependencies: startDependencyCheck(); break;
+    case MibRetryAction::RefreshIanaCatalog: refreshCatalog(); break;
+    case MibRetryAction::None: break;
+    }
+}
+
 void MibLibraryWidget::refreshCatalog()
 {
-    if (catalogRefreshInProgress) return;
+    if (operationRunning()) return;
     catalogRefreshInProgress = true;
     setOperationActive(true);
     setIanaStatusText(tr("Refreshing authoritative IANA catalog…"));
@@ -1031,6 +1088,7 @@ void MibLibraryWidget::refreshInBackground()
     if (refreshRunning) { refreshQueued = true; return; }
     refreshRunning = true;
     setStatusText(tr("Refreshing the Library…"));
+    emit activityChanged();
     const QList<MibModuleRecord> localRecords = callbacks.localInventory
         ? callbacks.localInventory() : QList<MibModuleRecord>{};
     const MibLibraryService snapshot = library;
@@ -1042,10 +1100,27 @@ void MibLibraryWidget::refreshInBackground()
         QMetaObject::invokeMethod(context, [context, prepared = std::move(prepared)]() mutable {
             if (!context) return;
             context->refreshRunning = false;
-            if (!context->dependencyCheckRunning) context->refreshImpl(true, &prepared);
+            const bool superseded = context->dependencyCheckRunning;
+            if (!superseded) context->refreshImpl(true, &prepared);
+            emit context->taskCompleted({context->tr("Refresh MIB Library"), {},
+                superseded ? MibTaskOutcome::Superseded : MibTaskOutcome::Completed,
+                superseded ? context->tr("The dependency check will publish the updated inventory.")
+                           : context->tr("%n modules in library", nullptr, context->records.size())});
             if (context->refreshQueued) { context->refreshQueued = false; context->refreshInBackground(); }
+            if (!context->refreshRunning) emit context->activityChanged();
         }, Qt::QueuedConnection);
     });
+}
+
+QStringList MibLibraryWidget::activeTasks() const
+{
+    QStringList tasks;
+    if (initialGeneration && !initialReady) tasks.append(tr("Loading the MIB Library"));
+    if (refreshRunning) tasks.append(tr("Refreshing the MIB Library"));
+    if (dependencyCheckRunning) tasks.append(tr("Checking Library dependencies"));
+    if (catalogRefreshInProgress) tasks.append(tr("Refreshing the IANA catalog"));
+    if (!downloadQueue.isEmpty()) tasks.append(tr("Downloading MIB files"));
+    return tasks;
 }
 
 // Re-reads the Library folder. The index change this causes would otherwise refresh the window
@@ -1828,13 +1903,24 @@ void MibLibraryWidget::downloadNext()
         const QString outcome = callbacks.downloadsCompleted
             ? callbacks.downloadsCompleted(requestedTargets, loadAfterDownload, completedDownloads, downloadProfileId)
             : QString();
-        setIanaStatusText(outcome.isEmpty()
+        const QString detail = outcome.isEmpty()
             ? tr("Downloaded %n MIB file(s) to the Library.", nullptr, completedDownloads)
-            : outcome);
+            : outcome;
+        setIanaStatusText(detail);
+        emit taskCompleted({tr("Download MIB files"), requestedTargets.join(QStringLiteral(", ")),
+                            MibTaskOutcome::Completed, detail});
         return;
     }
     const MibCatalogEntry *entry = catalog.find(downloadQueue.first());
-    if (!entry) { setIanaStatusText(tr("No catalog entry for %1").arg(downloadQueue.first())); downloadQueue.clear(); setOperationActive(false); return; }
+    if (!entry) {
+        const QString module = downloadQueue.takeFirst();
+        const QString detail = tr("No catalog entry for %1").arg(module);
+        setIanaStatusText(detail);
+        downloadQueue.clear();
+        setOperationActive(false);
+        emit taskCompleted({tr("Download MIB files"), module, MibTaskOutcome::Failed, detail});
+        return;
+    }
     setIanaStatusText(tr("Downloading %1 from %2").arg(entry->moduleName, entry->sourceName));
     DiagnosticLogger::log("MIB", tr("Downloading module=%1 initial=%2 source=%3")
         .arg(entry->moduleName, QUrl(entry->url).toString(QUrl::FullyEncoded), entry->sourceName));
@@ -2074,6 +2160,7 @@ bool MibLibraryWidget::changeLibraryRoot(const QString &chosen, QString *error, 
         return false;
     }
     library = MibLibraryService(chosen);
+    emit activityChanged();
     if (auto *open = findChild<QPushButton *>("MibLibraryOpenRoot"))
         open->setToolTip(tr("Open the MIB Library folder (%1). Change its location in Settings > Preferences.")
             .arg(QDir::toNativeSeparators(library.rootPath())));

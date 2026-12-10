@@ -195,7 +195,7 @@ bool sameWireType(int expected, int received)
 }
 }
 
-MibValueCheck CheckMibValue(const MibResolvedObject &object, const Vb &source)
+MibValueCheck CheckMibValue(const MibResolvedObject &object, const Vb &source, bool setRequest)
 {
     Vb vb = source;
     MibValueCheck result;
@@ -221,7 +221,8 @@ MibValueCheck CheckMibValue(const MibResolvedObject &object, const Vb &source)
 
     const int expected = SnmpSyntaxForMibNode(node);
     if (!sameWireType(expected, received))
-        result.warnings << QObject::tr("Wrong type: the device sent %1 but the MIB defines %2 as %3.")
+        result.warnings << (setRequest ? QObject::tr("Wrong type: the request uses %1 but the MIB defines %2 as %3.")
+            : QObject::tr("Wrong type: the device sent %1 but the MIB defines %2 as %3."))
             .arg(result.receivedType, node->name, SnmpSyntaxName(expected));
 
     if (received == sNMP_SYNTAX_INT32) {
@@ -237,7 +238,7 @@ MibValueCheck CheckMibValue(const MibResolvedObject &object, const Vb &source)
                     result.warnings << QObject::tr("Undefined value: %1 is not one of the values the MIB defines (%2).")
                         .arg(value).arg(names.join(QStringLiteral(", ")));
             }
-            if (hasConvention(*node, QStringLiteral("SNMPv2-TC::RowStatus")) && value >= 4 && value <= 6)
+            if (!setRequest && hasConvention(*node, QStringLiteral("SNMPv2-TC::RowStatus")) && value >= 4 && value <= 6)
                 result.warnings << QObject::tr("RowStatus value %1 is a SET action, not a readable row state.").arg(value);
             const QString ranges = outsideRanges(node->constraints, false,
                 [value](const MibEnvironmentConstraint &c) { return integerConstraint(c, value); });

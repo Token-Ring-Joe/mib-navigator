@@ -1,6 +1,32 @@
 # Release-readiness validation
 
-## Latest five-item follow-up — completed 2026-11-29
+## 1.0.0 manual-review candidate — 2026-12-09
+
+The candidate includes offline F1 help, Grid/Bindings/Text presentations of
+captured responses, and the shared Inspector, Operations, Log, and Problems
+panel. The public downloads remain at RC2.
+
+[November 30 native CI](https://github.com/Token-Ring-Joe/mib-navigator/actions/runs/46446648767)
+passed on Linux, Windows, and macOS at `ac7e6dfb`, the offline-help checkpoint.
+The Results and panel changes after that checkpoint need their own Windows and
+macOS CI verification. Physical desktop acceptance comes next. Any further
+SNMPv3 and notification lab checks need separate target authorization.
+
+The December 1 Linux preflight passed 86 release checks across the initial run
+and an isolated UI-matrix rerun, 27 isolated application scenarios, and all five
+libsmi golden diagnostics. Its package passed install-tree, extracted startup,
+restart, and loopback Query Problems checks. The later documentation refresh
+retains the same code and test sources. Broad parser leak checking still reports
+3,341 bytes in 79 legacy allocations.
+
+The December 9 run passed all 87 Debug tests in a single offscreen CTest run,
+including the 27 tolerance and loopback scenarios and all five libsmi goldens.
+It reused the existing Debug binaries because the application and test source
+bytes matched the December 1 preflight. A fresh Linux Release build passed
+install-tree checks, offline help inspection, shared-library resolution,
+headless startup and restart, and the controlled startup-failure workflow.
+
+## Earlier five-item follow-up — completed 2026-11-29
 
 The owner selected the five easiest autonomous follow-ups. The tested runtime is
 `88647fa082b21f5601015d12336df88999d8e5a3` on `modernize/qt6-cmake`;

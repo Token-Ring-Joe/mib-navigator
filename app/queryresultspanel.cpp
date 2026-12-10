@@ -1,6 +1,7 @@
 #include "appearancecolors.h"
 #include "queryresultspanel.h"
 #include "csvformat.h"
+#include "queryresultsmodel.h"
 
 #include <QApplication>
 #include <QClipboard>
@@ -15,53 +16,14 @@
 #include <QScrollBar>
 #include <QSignalBlocker>
 #include <QStyle>
-#include <QTableWidget>
+#include <QTableView>
 #include <QTimer>
 #include <QVBoxLayout>
-
-namespace {
-// Compare decimal components without floating point (Counter64 can exceed 2^53).
-int naturalCompare(const QString &a, const QString &b)
-{
-    const auto numeric = [](const QString &text) {
-        if (text.isEmpty()) return false;
-        const auto parts = (text.startsWith('-') ? text.mid(1) : text).split('.');
-        for (const auto &part : parts) {
-            if (part.isEmpty()) return false;
-            for (const QChar ch : part) if (ch < QLatin1Char('0') || ch > QLatin1Char('9')) return false;
-        }
-        return !text.startsWith('-') || parts.size() == 1;
-    };
-    const bool numericA = numeric(a), numericB = numeric(b);
-    if (numericA != numericB) return numericA ? -1 : 1;
-    if (!numericA) return QString::localeAwareCompare(a, b);
-    const bool negativeA = a.startsWith('-'), negativeB = b.startsWith('-');
-    if (negativeA != negativeB) return negativeA ? -1 : 1;
-    const auto partsA = (negativeA ? a.mid(1) : a).split('.');
-    const auto partsB = (negativeB ? b.mid(1) : b).split('.');
-    int comparison = 0;
-    for (int i = 0; i < qMin(partsA.size(), partsB.size()); ++i) {
-        auto left = partsA[i], right = partsB[i];
-        while (left.size() > 1 && left.startsWith('0')) left.remove(0, 1);
-        while (right.size() > 1 && right.startsWith('0')) right.remove(0, 1);
-        comparison = left.size() < right.size() ? -1 : left.size() > right.size() ? 1 : QString::compare(left, right);
-        if (comparison) break;
-    }
-    if (!comparison) comparison = partsA.size() < partsB.size() ? -1 : partsA.size() > partsB.size() ? 1 : 0;
-    return negativeA ? -comparison : comparison;
-}
-class ResultItem : public QTableWidgetItem
-{
-public:
-    using QTableWidgetItem::QTableWidgetItem;
-    bool operator<(const QTableWidgetItem &other) const override
-    {
-        const QString left = data(QueryResultsPanel::SortRole).toString();
-        const QString right = other.data(QueryResultsPanel::SortRole).toString();
-        return naturalCompare(left.isEmpty() ? text() : left, right.isEmpty() ? other.text() : right) < 0;
-    }
-};
-}
+#include <QTextBrowser>
+#include <QTextCursor>
+#include <QStackedWidget>
+#include <QPushButton>
+#include <QUrl>
 
 QueryResultsPanel::QueryResultsPanel(QWidget *parent) : QWidget(parent)
 {
@@ -96,27 +58,81 @@ QueryResultsPanel::QueryResultsPanel(QWidget *parent) : QWidget(parent)
     groupStatus->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred); groupStatus->hide(); layout->addWidget(groupStatus);
     connect(groupSelector, &QComboBox::currentIndexChanged, this, [this] { showGroup(); });
     filter = new QLineEdit(this); filter->setObjectName("ResultsFilter");
-    filter->setPlaceholderText(tr("Filter results…")); filter->setClearButtonEnabled(true); filter->setMinimumWidth(180);
+    filter->setPlaceholderText(tr("Filter results…")); filter->setClearButtonEnabled(true); filter->setMinimumWidth(120);
     filter->setAccessibleName(tr("Filter results")); tools->addWidget(filter, 1);
+    tableLayout = new QComboBox(this); tableLayout->setObjectName("ResultsTableLayout");
+    tableLayout->setAccessibleName(tr("Results presentation"));
+    tableLayout->setToolTip(tr("Show Grid, Bindings or Text from the captured results. Switching views sends no requests."));
+    tools->addWidget(tableLayout);
     display = new QComboBox(this); display->setObjectName("ResultsDisplayMode");
     display->addItems({tr("Interpreted"), tr("Raw")}); display->setAccessibleName(tr("Value display"));
     tools->addWidget(display); layout->addLayout(tools);
+    auto *copyText = new QPushButton(tr("Copy Text"), this); copyText->setObjectName("ResultsCopyText");
+    copyText->setToolTip(tr("Copy filtered results to the clipboard as detailed plain text. For spreadsheet rows and columns, right-click the table and copy as CSV."));
+    tools->addWidget(copyText); connect(copyText, &QPushButton::clicked, this, [this] {
+        filterRows(); // Apply any filter edit still waiting for the debounce timer.
+        QApplication::clipboard()->setText(textContent());
+    });
     auto *status = new AppearanceColors::SemanticLabel({}, AppearanceColors::SemanticLabel::RequestStatus, this); status->setObjectName("StructuredQueryStatus");
     status->setTextFormat(Qt::PlainText); status->setWordWrap(true);
     status->hide(); layout->addWidget(status);
-    results = new QTableWidget(this); results->setObjectName("StructuredQueryResults");
+    results = new QTableView(this); results->setObjectName("StructuredQueryResults");
     results->setItemDelegate(new AppearanceColors::ItemDelegate(results));
     results->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    results->setSelectionBehavior(QAbstractItemView::SelectRows);
+    results->setSelectionBehavior(QAbstractItemView::SelectItems);
+    results->setSelectionMode(QAbstractItemView::SingleSelection);
     results->setAlternatingRowColors(true); results->setWordWrap(false);
-    results->verticalHeader()->hide(); results->setTextElideMode(Qt::ElideRight);
+    results->verticalHeader()->hide(); results->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     results->setContextMenuPolicy(Qt::CustomContextMenu);
     results->horizontalHeader()->setContextMenuPolicy(Qt::CustomContextMenu);
-    results->horizontalHeader()->setToolTip(tr("Right-click to choose which columns are shown."));
-    layout->addWidget(results, 1);
-    setProperty("workbenchFocusTarget", QStringLiteral("StructuredQueryResults"));
+    results->horizontalHeader()->setToolTip(tr("Right-click for column options."));
+    results->horizontalHeader()->setResizeContentsPrecision(128);
+    responseModel = new QueryResultsModel(this); responseProxy = new QueryResultsProxy(this);
+    responseProxy->setSourceModel(responseModel); responseProxy->setFilterCaseSensitivity(Qt::CaseInsensitive);
+    responseProxy->setDynamicSortFilter(true); results->setModel(responseProxy);
+    results->setSortingEnabled(true);
+    views = new QStackedWidget(this); views->addWidget(results);
+    text = new QTextBrowser(views); text->setObjectName("ResultsText");
+    text->setProperty("appearance.html-adapted", true); // Native palette colours; no legacy HTML ink to remap on insertion.
+    text->setOpenLinks(false); text->setOpenExternalLinks(false); text->setReadOnly(true);
+    text->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    views->addWidget(text); layout->addWidget(views, 1);
+    textTimer = new QTimer(this); textTimer->setSingleShot(true);
+    connect(textTimer, &QTimer::timeout, this, &QueryResultsPanel::renderTextBatch);
+    connect(text, &QTextBrowser::anchorClicked, this, [this](const QUrl &url) {
+        if (url.scheme() != QStringLiteral("binding")) return;
+        const QString identity = QUrl::fromPercentEncoding(url.toString().mid(QStringLiteral("binding:").size()).toLatin1());
+        const auto index = responseProxy->mapFromSource(responseModel->indexForIdentity(identity));
+        if (!index.isValid()) return;
+        results->setCurrentIndex(index); inspectCell(true);
+    });
+    text->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(text, &QWidget::customContextMenuRequested, this, [this](const QPoint &point) {
+        const int generation = layoutGeneration;
+        const QUrl url(text->anchorAt(point));
+        const QString identity = QUrl::fromPercentEncoding(url.toString().mid(8).toLatin1());
+        const QString oid = url.scheme() == QStringLiteral("binding")
+            ? responseProxy->mapFromSource(responseModel->indexForIdentity(identity)).data(OidRole).toString() : QString();
+        auto *menu = text->createStandardContextMenu();
+        menu->addSeparator(); auto *watch = menu->addAction(tr("Watch this value")); watch->setEnabled(!oid.isEmpty());
+        auto *copy = menu->addAction(tr("Copy results as text"));
+        auto *chosen = menu->exec(text->viewport()->mapToGlobal(point));
+        if (generation == layoutGeneration) {
+            if (chosen == watch && !oid.isEmpty()) emit watchRequested(oid);
+            else if (chosen == copy) {
+                filterRows();
+                QApplication::clipboard()->setText(textContent());
+            }
+        }
+        delete menu;
+    });
+    connect(results->selectionModel(), &QItemSelectionModel::currentChanged, this, [this] { inspectCell(results->hasFocus()); });
+    connect(results, &QTableView::clicked, this, [this] { inspectCell(true); });
+    results->installEventFilter(this);
     connect(results, &QWidget::customContextMenuRequested, this, &QueryResultsPanel::showValueMenu);
     connect(results->horizontalHeader(), &QWidget::customContextMenuRequested, this, &QueryResultsPanel::showColumnMenu);
+    connect(tableLayout, &QComboBox::currentIndexChanged, this, &QueryResultsPanel::changeTableLayout);
+    setProperty("workbenchFocusTarget", QStringLiteral("StructuredQueryResults"));
     auto *debounce = new QTimer(this); debounce->setSingleShot(true); debounce->setInterval(100);
     connect(filter, &QLineEdit::textChanged, debounce, [debounce]() { debounce->start(); });
     connect(debounce, &QTimer::timeout, this, &QueryResultsPanel::filterRows);
@@ -125,130 +141,172 @@ QueryResultsPanel::QueryResultsPanel(QWidget *parent) : QWidget(parent)
     connect(progressTimer, &QTimer::timeout, this, [this]() {
         if (elapsed.isValid() && finishedMs < 0) updateSummary();
     });
-    progressTimer->start(); configure(false);
+    progressTimer->start(); configureView();
 }
 void QueryResultsPanel::addControl(QWidget *widget) { controls->addWidget(widget); }
 
-void QueryResultsPanel::configure(bool table, const QStringList &columns)
+bool QueryResultsPanel::isTableResult() const { return responseModel->isTableResponse(); }
+
+QString QueryResultsPanel::headerKey() const
 {
-    ++layoutGeneration; tableMode = table;
-    results->setSortingEnabled(false); results->clear(); results->setRowCount(0);
-    // Keep the established hidden metadata columns for flat-query integrations.
-    const QStringList names = table ? QStringList{tr("Index")} + columns + QStringList{tr("Instance")}
-        : QStringList{tr("Object.Instance"), tr("Instance"), tr("OID"), tr("Syntax"), tr("Value"),
-                      tr("Received"), tr("Warnings"), tr("Time"), tr("Type"), tr("Module")};
-    results->setColumnCount(names.size()); results->setHorizontalHeaderLabels(names);
-    const auto &visibility = table ? tableVisibility : flatVisibility;
-    for (int column = 0; column < names.size(); ++column) {
-        const bool defaultVisible = table ? column != names.size()-1 : column == 0 || column == 4 || column == 8 || column == 9;
-        results->setColumnHidden(column, !visibility.value(names[column], defaultVisible));
-        results->horizontalHeader()->setSectionResizeMode(column, QHeaderView::Interactive);
-        results->setColumnWidth(column, table ? (column == 0 ? 280 : 190) : column == 0 ? 220 : column == 9 ? 150 : 190);
-    }
-    results->horizontalHeader()->setStretchLastSection(false);
-    // Columns keep their logical numbers (other code reads them by number). Only the
-    // display order changes: in flat results the Module column is shown first.
+    return shownGroupId + (responseModel->isGrid() ? ":grid" : isTableResult() ? ":bindings" : ":flat");
+}
+
+void QueryResultsPanel::configureView()
+{
     auto *header = results->horizontalHeader();
-    for (int visual = 0; visual < names.size(); ++visual)
+    const bool grid = responseModel->isGrid();
+    results->setShowGrid(grid);
+    const bool textual = groupText.value(shownGroupId);
+    { const QSignalBlocker blocked(tableLayout);
+        tableLayout->clear();
+        if (isTableResult()) tableLayout->addItem(tr("Grid"), 0);
+        tableLayout->addItem(tr("Bindings"), 1); tableLayout->addItem(tr("Text"), 2);
+        tableLayout->setCurrentIndex(tableLayout->findData(textual ? 2 : grid ? 0 : 1));
+    }
+    views->setCurrentWidget(textual ? static_cast<QWidget *>(text) : results);
+    setProperty("workbenchFocusTarget", textual ? QStringLiteral("ResultsText") : QStringLiteral("StructuredQueryResults"));
+    const auto &visibility = grid ? tableVisibility : flatVisibility;
+    for (int column = 0; column < responseModel->columnCount(); ++column) {
+        const QString name = responseModel->headerData(column, Qt::Horizontal, Qt::DisplayRole).toString();
+        const bool defaultVisible = grid ? column != responseModel->columnCount()-1
+            : column == 0 || column == 4 || column == 8 || column == 9;
+        results->setColumnHidden(column, !visibility.value(name, defaultVisible));
+        header->setSectionResizeMode(column, QHeaderView::Interactive);
+        results->setColumnWidth(column, grid ? (column == 0 ? 280 : 190) : column == 0 ? 220 : column == 9 ? 150 : 190);
+    }
+    for (int visual = 0; visual < header->count(); ++visual)
         if (header->visualIndex(visual) != visual) header->moveSection(header->visualIndex(visual), visual);
-    if (!table && header->visualIndex(9) != 0) header->moveSection(header->visualIndex(9), 0);
-    // No automatic reordering: the engine supplies numeric instance/arrival order.
-    results->horizontalHeader()->setSortIndicator(-1, Qt::AscendingOrder);
-    results->setSortingEnabled(true);
+    if (!grid && header->count() > 9) header->moveSection(header->visualIndex(9), 0);
+    header->setStretchLastSection(false);
+    results->sortByColumn(-1, Qt::AscendingOrder);
+    const QByteArray saved = tableHeaders.value(headerKey());
+    if (saved.isEmpty() || !header->restoreState(saved)) {
+        if (grid) fitGridColumns();
+    }
+    rebuildText();
+}
+
+void QueryResultsPanel::fitGridColumns()
+{
+    auto *header = results->horizontalHeader();
+    // Keep outlier values from taking over the grid. Headers can still fit
+    // their full names, and the user can drag any column beyond this limit.
+    const int valueLimit = 40 * results->fontMetrics().horizontalAdvance(QLatin1Char('0'));
+    for (int column = 0; column < header->count(); ++column) {
+        if (header->isSectionHidden(column)) continue;
+        results->resizeColumnToContents(column);
+        const int width = qMax(header->sectionSizeHint(column), qMin(valueLimit, header->sectionSize(column)));
+        header->resizeSection(column, width);
+    }
 }
 
 void QueryResultsPanel::beginQuery(const QString &object, const QString &oid)
 {
+    changingTable = true; ++layoutGeneration;
+    responseModel->setValues({}); responseProxy->setFilterFixedString({});
+    changingTable = false; emit inspectionChanged({}, {}, false);
+    shownGroupId.clear(); groupGrid.clear(); groupText.clear(); tableHeaders.clear();
+    outcome.clear(); requestTotal = objectTotal = -1; textTimer->stop(); text->clear(); textRows = 0;
     groups.clear(); groupSelector->hide(); groupContext->hide(); groupStatus->hide();
     { const QSignalBlocker blocker(groupTabs); while (groupTabs->count()) groupTabs->removeTab(0); }
     groupTabs->hide();
     queryObject = object; queryOid = oid; finishedMs = -1; elapsed.start();
-    configure(false); filter->clear(); warnings = 0; emit warningsChanged(0);
+    configureView(); filter->clear(); warnings = 0; emit warningsChanged(0);
     if (auto *status = findChild<QLabel *>("StructuredQueryStatus")) { status->clear(); status->hide(); }
     updateSummary();
     if (!object.isEmpty()) emit queryStarted();
 }
 
-QTableWidgetItem *QueryResultsPanel::valueItem(const QueryResultValue &value, const QString &text, bool warn)
-{
-    auto *item = new ResultItem(text);
-    item->setData(OidRole, value.problem.isEmpty() ? value.oid : QString());
-    item->setData(IdentityRole, value.id); item->setData(ProblemRole, value.problem);
-    item->setData(InterpretedRole, value.interpreted);
-    item->setData(RawRole, value.raw); item->setData(WarningRole, value.warnings);
-    item->setData(SearchRole, QStringList{value.object, value.instance, value.oid, value.syntax, value.type,
-                                         value.interpreted, value.raw, value.received, value.warnings, value.problem}.join(' '));
-    item->setToolTip(tr("OID: %1\nSyntax: %2\nReceived type: %3\nRaw value: %4")
-        .arg(value.oid, value.syntax, value.type, value.raw) +
-        (value.warnings.isEmpty() ? QString() : QStringLiteral("\n") + value.warnings) +
-        (value.problem.isEmpty() ? QString() : QStringLiteral("\n") + value.problem));
-    if (!value.problem.isEmpty()) {
-        item->setData(AppearanceColors::ToneRole, AppearanceColors::Error);
-        if (warn) item->setIcon(style()->standardIcon(QStyle::SP_MessageBoxCritical));
-    } else if (!value.warnings.isEmpty()) {
-        item->setData(AppearanceColors::ToneRole, AppearanceColors::Warning);
-        if (warn) item->setIcon(style()->standardIcon(QStyle::SP_MessageBoxWarning));
-    }
-    return item;
-}
+void QueryResultsPanel::appendValue(const QueryResultValue &value) { appendValues({value}); }
 
-void QueryResultsPanel::appendValue(const QueryResultValue &value)
+void QueryResultsPanel::appendValues(const QList<QueryResultValue> &values)
 {
-    if (tableMode) return;
-    const bool sorting = results->isSortingEnabled(); results->setSortingEnabled(false);
-    const int row = results->rowCount(); results->insertRow(row);
-    // "IF-MIB::ifInOctets" is shown as Module "IF-MIB" and Object "ifInOctets.2". The full name stays
-    // in the row's search text and tooltip, so filtering by either part still works.
-    const qsizetype separator = value.object.indexOf(QStringLiteral("::"));
-    const QString module = separator > 0 ? value.object.left(separator) : QString();
-    const QString name = separator > 0 ? value.object.mid(separator + 2) : value.object;
-    const QString object = name + (value.instance.isEmpty() ? QString() : QStringLiteral(".") + value.instance);
-    const QStringList cells{object, value.instance, value.oid, value.syntax,
-        !value.problem.isEmpty() ? value.problem : display->currentIndex() == 0 ? value.interpreted : value.raw,
-        value.received, value.warnings, value.time, value.type, module};
-    for (int column = 0; column < cells.size(); ++column) {
-        auto *item = valueItem(value, cells[column], column == 0);
-        if (column == 1 || column == 2 || column == 4 || column == 5)
-            item->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-        if (column == 4) {
-            item->setData(SortRole, value.raw);
-            if (value.problem.isEmpty()) item->setData(AppearanceColors::LinkInkRole, true);
-        }
-        results->setItem(row, column, item);
+    if (isTableResult() || values.isEmpty()) return;
+    const bool first = responseModel->rowCount() == 0;
+    const int previousWarnings = warnings;
+    responseModel->appendValues(values);
+    warnings = responseModel->warningCount();
+    if (warnings != previousWarnings) emit warningsChanged(warnings);
+    // The model inserts just this batch. Summaries are coalesced by the existing timer.
+    if (first) updateSummary();
+    if (isText()) {
+        if (responseProxy->sortColumn() >= 0) rebuildText();
+        else if (!textTimer->isActive()) textTimer->start();
     }
-    results->setRowHidden(row, !matchesFilter(row));
-    if (sorting) results->setSortingEnabled(true);
-    if (!value.warnings.isEmpty()) { ++warnings; emit warningsChanged(warnings); }
-    // Coalesce summaries for streamed Walks; no row scan per received object.
-    if (row == 0) updateSummary();
 }
 
 void QueryResultsPanel::showTable(const QStringList &columns, const QList<QueryResultTableRow> &rows)
 {
-    configure(true, columns); results->setSortingEnabled(false); warnings = 0;
-    results->setRowCount(rows.size());
-    for (int row = 0; row < rows.size(); ++row) {
-        const auto &data = rows[row];
-        auto *index = new ResultItem(data.index.isEmpty() ? data.instance : data.index);
-        index->setData(SortRole, data.instance); index->setToolTip(tr("Instance: %1").arg(data.instance));
-        results->setItem(row, 0, index);
-        auto *instance = new ResultItem(data.instance); instance->setData(SortRole, data.instance);
-        results->setItem(row, columns.size()+1, instance);
-        for (int column = 0; column < columns.size(); ++column) {
-            const QueryResultValue value = column < data.cells.size() ? data.cells[column] : QueryResultValue{};
-            QTableWidgetItem *item;
-            if (value.oid.isEmpty()) {
-                item = new ResultItem(tr("—")); item->setData(MissingRole, true);
-                item->setToolTip(tr("This instance has no value for this column."));
-            } else {
-                item = valueItem(value, display->currentIndex() == 0 ? value.interpreted : value.raw, true);
-                item->setData(SortRole, value.raw);
-                if (!value.warnings.isEmpty()) ++warnings;
-            }
-            results->setItem(row, column+1, item);
-        }
+    QueryResultGroup table; table.isTable = true; table.columns = columns; table.rows = rows;
+    showResponse(std::move(table));
+}
+
+void QueryResultsPanel::showResponse(QueryResultGroup group)
+{
+    const bool same = shownGroupId == group.id && isTableResult() == group.isTable;
+    const QString identity = same ? results->currentIndex().data(IdentityRole).toString() : QString();
+    const int column = results->currentIndex().column();
+    const int scroll = results->verticalScrollBar()->value();
+    tableHeaders[headerKey()] = results->horizontalHeader()->saveState();
+    changingTable = true; ++layoutGeneration; shownGroupId = group.id;
+    if (group.isTable) {
+        responseModel->setResponse(std::make_shared<const QueryTableResponse>(QueryTableResponse{group.columns, group.rows}));
+        responseModel->setGrid(!groupText.value(shownGroupId) && groupGrid.value(shownGroupId, true));
+    } else responseModel->setValues(group.values);
+    responseModel->setRaw(display->currentIndex() == 1);
+    configureView(); filterRows(); changingTable = false;
+    restoreSelection(identity);
+    if (same && !responseModel->isGrid() && results->currentIndex().isValid() && column >= 0 && column < responseModel->columnCount()) {
+        const QSignalBlocker blocked(results->selectionModel());
+        results->setCurrentIndex(responseProxy->index(results->currentIndex().row(), column));
     }
-    results->setSortingEnabled(true); filterRows(); emit warningsChanged(warnings);
+    if (same) results->verticalScrollBar()->setValue(scroll);
+    warnings = responseModel->warningCount();
+    emit warningsChanged(warnings);
+}
+
+void QueryResultsPanel::changeTableLayout()
+{
+    const QString identity = results->currentIndex().data(IdentityRole).toString();
+    tableHeaders[headerKey()] = results->horizontalHeader()->saveState();
+    changingTable = true; ++layoutGeneration;
+    const int mode = tableLayout->currentData().toInt();
+    groupText[shownGroupId] = mode == 2;
+    if (mode != 2) groupGrid[shownGroupId] = mode == 0;
+    responseModel->setGrid(mode == 0);
+    configureView(); filterRows(); changingTable = false;
+    restoreSelection(identity);
+}
+
+void QueryResultsPanel::restoreSelection(const QString &identity)
+{
+    const auto index = responseProxy->mapFromSource(responseModel->indexForIdentity(identity));
+    {
+        const QSignalBlocker blocked(results->selectionModel());
+        if (index.isValid()) results->setCurrentIndex(index);
+        else { results->clearSelection(); results->setCurrentIndex({}); }
+    }
+    inspectCell();
+}
+
+void QueryResultsPanel::inspectCell(bool activate)
+{
+    if (changingTable) return;
+    const auto index = responseProxy->mapToSource(results->currentIndex());
+    if (const auto *value = responseModel->valueAt(index)) {
+        const QString oid = value->oid, html = QueryValueInspectorHtml(*value);
+        emit inspectionChanged(oid, html, activate);
+    } else emit inspectionChanged({}, index.isValid()
+        ? tr("<p>Select a received value to inspect it. Index and unavailable cells are not received bindings.</p>")
+        : tr("<p>Select a result value to see its details.</p>"), activate);
+}
+
+bool QueryResultsPanel::eventFilter(QObject *watched, QEvent *event)
+{
+    // Tabbing through an empty Results view does not select a response to inspect.
+    if (watched == results && event->type() == QEvent::FocusIn && results->currentIndex().isValid()) inspectCell(true);
+    return QWidget::eventFilter(watched, event);
 }
 
 void QueryResultsPanel::finishQuery()
@@ -290,112 +348,147 @@ void QueryResultsPanel::updateGroups(const QList<QueryResultGroup> &incoming, co
     }
     groupSelector->setVisible(false);
     groupTabs->setVisible(groups.size() > 1);
-    if (auto *label = findChild<QLabel *>("StructuredQueryStatus")) {
-        label->setProperty("failed", failed); label->setText(status); label->show();
-    }
+    setOutcome(status, failed);
     showGroup();
 }
 void QueryResultsPanel::showGroup()
 {
     const int group = groupSelector->currentIndex();
     if (group < 0 || group >= groups.size()) return;
-    const QString rowId = results->currentItem() ? results->currentItem()->data(IdentityRole).toString() : QString();
-    const int column = results->currentColumn();
-    const int scroll = results->verticalScrollBar()->value();
-    const int sort = results->horizontalHeader()->sortIndicatorSection();
-    const auto direction = results->horizontalHeader()->sortIndicatorOrder();
-    const bool sorting = results->isSortingEnabled();
     {
-        const QSignalBlocker blocker(this);
-        ++layoutGeneration; results->setSortingEnabled(false); results->setRowCount(0); warnings = 0;
-        // Switching between a table group and a flat group changes the column layout.
-        if (groups[group].isTable) showTable(groups[group].columns, groups[group].rows);
-        else {
-            if (tableMode) configure(false);
-            for (const auto &value : groups[group].values) appendValue(value);
-        }
-        results->setSortingEnabled(sorting);
-        if (sort >= 0) results->sortItems(sort, direction);
-        for (int row = 0; row < results->rowCount(); ++row)
-            if (!rowId.isEmpty() && results->item(row, 0)->data(IdentityRole).toString() == rowId)
-                results->setCurrentCell(row, qMax(0, column));
-        results->verticalScrollBar()->setValue(scroll);
-        warnings = 0;
-        for (const auto &item : groups) {
-            for (const auto &value : item.values) warnings += !value.warnings.isEmpty();
-            for (const auto &row : item.rows) for (const auto &cell : row.cells) warnings += !cell.warnings.isEmpty();
-        }
+        const QSignalBlocker blocked(this);
+        showResponse(groups[group]);
     }
     groupStatus->setText(groups[group].status); groupStatus->setVisible(!groups[group].status.isEmpty());
-    filterRows(); emit warningsChanged(warnings);
+    warnings = 0;
+    for (const auto &item : groups) {
+        for (const auto &value : item.values) warnings += !value.warnings.isEmpty();
+        for (const auto &row : item.rows) for (const auto &cell : row.cells) warnings += !cell.warnings.isEmpty();
+    }
+    inspectCell(); updateSummary(); emit warningsChanged(warnings);
 }
 
 void QueryResultsPanel::updateDisplay()
 {
-    const bool sorting = results->isSortingEnabled(); results->setSortingEnabled(false);
-    for (int row = 0; row < results->rowCount(); ++row)
-        for (int column = tableMode ? 1 : 4; column < (tableMode ? results->columnCount()-1 : 5); ++column)
-            if (auto *item = results->item(row, column); item && !item->data(MissingRole).toBool() && item->data(ProblemRole).toString().isEmpty())
-                item->setText(item->data(display->currentIndex() == 0 ? InterpretedRole : RawRole).toString());
-    results->setSortingEnabled(sorting); filterRows();
+    responseModel->setRaw(display->currentIndex() == 1); filterRows();
 }
 
-bool QueryResultsPanel::matchesFilter(int row) const
-{
-    const auto text = filter->text().trimmed();
-    if (text.isEmpty()) return true;
-    for (int column = 0; column < results->columnCount(); ++column)
-        if (auto *item = results->item(row, column); item &&
-            (item->text().contains(text, Qt::CaseInsensitive) || item->data(SearchRole).toString().contains(text, Qt::CaseInsensitive)))
-            return true;
-    return false;
-}
 void QueryResultsPanel::filterRows()
 {
-    for (int row = 0; row < results->rowCount(); ++row) results->setRowHidden(row, !matchesFilter(row));
+    const QString selected = results->currentIndex().data(IdentityRole).toString();
+    {
+        const QSignalBlocker blocked(results->selectionModel());
+        responseProxy->setFilterFixedString(filter->text().trimmed());
+    }
     updateSummary();
+    if (!changingTable) restoreSelection(selected);
+    rebuildText();
+}
+
+bool QueryResultsPanel::isText() const { return views->currentWidget() == text; }
+void QueryResultsPanel::showText() { tableLayout->setCurrentIndex(tableLayout->findData(2)); }
+void QueryResultsPanel::setOutcome(const QString &value, bool failed)
+{
+    outcome = value;
+    auto *label = findChild<QLabel *>("StructuredQueryStatus");
+    label->setText(value); label->setToolTip(value); label->setProperty("failed", failed);
+    label->style()->unpolish(label); label->style()->polish(label); label->setVisible(!value.isEmpty());
+}
+void QueryResultsPanel::setRequestTotals(int requests, int objects) { requestTotal = requests; objectTotal = objects; }
+QString QueryResultsPanel::textHeading() const
+{
+    QStringList lines{queryObject};
+    if (!queryOid.isEmpty()) lines << tr("Query OID: %1").arg(queryOid);
+    if (!groups.isEmpty()) lines << groupContext->text() << groupSelector->currentText() << groupStatus->text();
+    return lines.join('\n');
+}
+QString QueryResultsPanel::textContent() const
+{
+    QStringList lines{textHeading()};
+    for (int row = 0; row < responseProxy->rowCount(); ++row) {
+        // Text always uses the Bindings projection; CSV can continue using the grid.
+        if (responseModel->isGrid()) {
+            for (int col = 1; col + 1 < responseProxy->columnCount(); ++col)
+                if (const auto *v = responseModel->valueAt(responseProxy->mapToSource(responseProxy->index(row, col))))
+                    lines << QueryValueText(*v, display->currentIndex() == 1);
+        } else if (const auto *v = responseModel->valueAt(responseProxy->mapToSource(responseProxy->index(row, 4))))
+            lines << QueryValueText(*v, display->currentIndex() == 1);
+    }
+    lines << outcome;
+    if (requestTotal >= 0) lines << tr("Total # of Requests = %1").arg(requestTotal);
+    if (objectTotal >= 0) lines << tr("Total # of Objects = %1").arg(objectTotal);
+    return lines.join("\n\n");
+}
+void QueryResultsPanel::rebuildText()
+{
+    textTimer->stop(); textRows = 0;
+    if (!isText()) return;
+    text->clear(); textTimer->start();
+}
+void QueryResultsPanel::renderTextBatch()
+{
+    if (!isText()) return;
+    const bool follow = finishedMs < 0 && text->verticalScrollBar()->maximum() > 0 &&
+        text->verticalScrollBar()->value() == text->verticalScrollBar()->maximum();
+    QTextCursor cursor(text->document()); cursor.movePosition(QTextCursor::End); cursor.beginEditBlock();
+    if (!text->document()->isEmpty()) cursor.insertBlock();
+    const int end = qMin(textRows + 250, responseProxy->rowCount());
+    QString html;
+    for (; textRows < end; ++textRows) {
+        const auto index = responseProxy->index(textRows, 4);
+        const auto *value = responseModel->valueAt(responseProxy->mapToSource(index));
+        if (!value) continue;
+        const QString identity = index.data(IdentityRole).toString();
+        html += QStringLiteral("<p><a href=\"binding:%1\">%2</a><br>%3</p>")
+            .arg(QString::fromLatin1(QUrl::toPercentEncoding(identity)), tr("Inspect").toHtmlEscaped(),
+                 Qt::convertFromPlainText(QueryValueText(*value, display->currentIndex() == 1)));
+    }
+    cursor.insertHtml(html); cursor.endEditBlock();
+    if (follow) text->verticalScrollBar()->setValue(text->verticalScrollBar()->maximum());
+    if (textRows < responseProxy->rowCount()) textTimer->start();
 }
 void QueryResultsPanel::updateSummary()
 {
     if (!elapsed.isValid()) { summary->setText(tr("Right-click a MIB object to start a query.")); return; }
-    int visible = results->rowCount();
-    if (!filter->text().trimmed().isEmpty()) {
-        visible = 0; for (int row = 0; row < results->rowCount(); ++row) visible += !results->isRowHidden(row);
-    }
-    const QString rows = visible == results->rowCount() ? tr("%1 row(s)").arg(visible)
-        : tr("%1 of %2 row(s)").arg(visible).arg(results->rowCount());
+    const int count = responseModel->rowCount();
+    const int visible = responseProxy->rowCount();
+    const bool bindings = isTableResult() && !responseModel->isGrid();
+    const QString rows = visible == count
+        ? (bindings ? tr("%1 binding(s)") : tr("%1 row(s)")).arg(visible)
+        : (bindings ? tr("%1 of %2 binding(s)") : tr("%1 of %2 row(s)")).arg(visible).arg(count);
     QStringList parts;
     if (!queryObject.isEmpty()) parts << queryObject;
     if (!queryOid.isEmpty()) parts << queryOid;
     parts << rows << (finishedMs < 0 ? tr("Running…") : tr("%1 s").arg(finishedMs/1000.0, 0, 'f', 2));
-    if (visible == 0 && results->rowCount() > 0)
+    if (visible == 0 && count > 0)
         parts << tr("No rows match the filter. Clear the filter to see all results.");
-    else if (results->rowCount() == 0 && finishedMs < 0)
+    else if (count == 0 && finishedMs < 0)
         parts << tr("Waiting for the first response…");
     summary->setText(parts.join(QStringLiteral("  |  ")));
 }
 QString QueryResultsPanel::oidAt(int row, int column) const
 {
-    auto *item = results->item(row, column); return item ? item->data(OidRole).toString() : QString();
+    return activeView()->model()->index(row, column).data(OidRole).toString();
 }
 QList<QStringList> QueryResultsPanel::csvRecords() const
 {
-    QList<QStringList> records; if (!results->rowCount()) return records;
-    // Export the columns in the order they are displayed.
+    QList<QStringList> records;
+    auto *view = activeView(); auto *model = view->model();
+    if (responseModel->rowCount() == 0) return records;
     QList<int> shown;
-    for (int visual = 0; visual < results->columnCount(); ++visual) {
-        const int column = results->horizontalHeader()->logicalIndex(visual);
-        if (column >= 0 && !results->isColumnHidden(column)) shown << column;
+    for (int visual = 0; visual < model->columnCount(); ++visual) {
+        const int column = view->horizontalHeader()->logicalIndex(visual);
+        if (column >= 0 && !view->isColumnHidden(column)) shown << column;
     }
     QStringList header;
-    for (const int column : shown) header << results->horizontalHeaderItem(column)->text();
+    for (const int column : shown) header << model->headerData(column, Qt::Horizontal).toString();
     records << header;
-    for (int row = 0; row < results->rowCount(); ++row) {
-        if (results->isRowHidden(row)) continue;
+    for (int row = 0; row < model->rowCount(); ++row) {
+        if (view->isRowHidden(row)) continue;
         QStringList record;
         for (const int column : shown) {
-            const auto *item = results->item(row, column);
-            record << (item && !item->data(MissingRole).toBool() ? item->text() : QString());
+            const auto index = model->index(row, column);
+            record << (index.data(MissingRole).toBool() ? QString() : index.data().toString());
         }
         records << record;
     }
@@ -403,30 +496,41 @@ QList<QStringList> QueryResultsPanel::csvRecords() const
 }
 void QueryResultsPanel::showColumnMenu(const QPoint &position)
 {
-    QMenu menu(results); const int generation = layoutGeneration;
-    for (int column = 0; column < results->columnCount(); ++column) {
-        auto *action = menu.addAction(results->horizontalHeaderItem(column)->text());
-        action->setCheckable(true); action->setChecked(!results->isColumnHidden(column)); action->setData(column);
+    auto *view = activeView(); auto *model = view->model();
+    QMenu menu(view); const int generation = layoutGeneration;
+    QAction *fit = nullptr;
+    if (responseModel->isGrid()) {
+        fit = menu.addAction(tr("Fit columns to contents"));
+        menu.addSeparator();
     }
-    if (auto *chosen = menu.exec(results->horizontalHeader()->mapToGlobal(position)); chosen && generation == layoutGeneration) {
+    for (int column = 0; column < model->columnCount(); ++column) {
+        auto *action = menu.addAction(model->headerData(column, Qt::Horizontal).toString());
+        action->setCheckable(true); action->setChecked(!view->isColumnHidden(column)); action->setData(column);
+    }
+    if (auto *chosen = menu.exec(view->horizontalHeader()->mapToGlobal(position)); chosen && generation == layoutGeneration) {
+        if (chosen == fit) {
+            filterRows();
+            fitGridColumns();
+            return;
+        }
         const int column = chosen->data().toInt();
-        int visible = 0; for (int i = 0; i < results->columnCount(); ++i) visible += !results->isColumnHidden(i);
+        int visible = 0; for (int i = 0; i < model->columnCount(); ++i) visible += !view->isColumnHidden(i);
         if (!chosen->isChecked() && visible == 1) return;
-        results->setColumnHidden(column, !chosen->isChecked());
-        (tableMode ? tableVisibility : flatVisibility).insert(chosen->text(), chosen->isChecked());
+        view->setColumnHidden(column, !chosen->isChecked());
+        (responseModel->isGrid() ? tableVisibility : flatVisibility).insert(chosen->text(), chosen->isChecked());
     }
 }
 void QueryResultsPanel::showValueMenu(const QPoint &position)
 {
+    auto *view = activeView();
     const int generation = layoutGeneration;
-    const auto *item = results->itemAt(position);
-    const QString oid = item ? oidAt(item->row(), item->column()) : QString();
-    QMenu menu(results);
+    const QString oid = view->indexAt(position).data(OidRole).toString();
+    QMenu menu(view);
     auto *watch = menu.addAction(tr("Watch this value")); watch->setEnabled(!oid.isEmpty());
     menu.addSeparator();
-    auto *copy = menu.addAction(tableMode ? tr("Copy table as CSV") : tr("Copy results as CSV"));
+    auto *copy = menu.addAction(responseModel->isGrid() ? tr("Copy table as CSV") : tr("Copy results as CSV"));
     copy->setEnabled(csvRecords().size() > 1);
-    auto *chosen = menu.exec(results->viewport()->mapToGlobal(position));
+    auto *chosen = menu.exec(view->viewport()->mapToGlobal(position));
     if (generation != layoutGeneration) return;
     if (chosen == watch) emit watchRequested(oid);
     else if (chosen == copy) QApplication::clipboard()->setText(FormatCsv(csvRecords()));

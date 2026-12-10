@@ -48,11 +48,14 @@ set(SNMPB_APP_SOURCES
     profilematch.cpp
     profiledetector.cpp
     queryresultspanel.cpp
+    queryresponse.cpp
+    queryresultsmodel.cpp
     querymacro.cpp
     querymacrorepository.cpp
     querymacroservice.cpp
     querymacrorunner.cpp
     querymacrospanel.cpp
+    operationspanel.cpp
     requestlogpanel.cpp
     collectionsearchpanel.cpp
     watchcalculator.cpp
@@ -161,11 +164,14 @@ set(SNMPB_APP_HEADERS
     profilematch.h
     profiledetector.h
     queryresultspanel.h
+    queryresponse.h
+    queryresultsmodel.h
     querymacro.h
     querymacrorepository.h
     querymacroservice.h
     querymacrorunner.h
     querymacrospanel.h
+    operationspanel.h
     requestlogpanel.h
     collectionsearchpanel.h
     watchcalculator.h
@@ -867,6 +873,8 @@ if(BUILD_TESTING)
 
     add_executable(snmpb_mib_inventory_widget_test
         diagnosticlogger.cpp diagnosticlogger.h
+        operationspanel.cpp operationspanel.h requestlog.cpp requestlog.h
+        requestlogpanel.cpp requestlogpanel.h
         mibdownloadtransport.cpp mibdownloadtransport.h
         mibcandidatefilter.cpp mibcandidatefilter.h
         miblibrary.cpp miblibrary.h mibcollection.cpp mibcollection.h mibprofile.cpp mibprofile.h
@@ -1030,12 +1038,33 @@ if(BUILD_TESTING)
         add_test(NAME snmpb.snmp-single COMMAND $<TARGET_FILE:snmpb_snmp_single_test>)
     endif()
 
-    add_executable(snmpb_query_results_test queryresultspanel.cpp queryresultspanel.h queryresultspanel_test.cpp)
+    add_executable(snmpb_query_results_test queryresultspanel.cpp queryresultspanel.h queryresultspanel_test.cpp
+        queryresponse.cpp queryresponse.h queryresultsmodel.cpp queryresultsmodel.h
+        mibenvironment.cpp mibvaluesemantics.cpp mibdisplayhint.cpp
+        querytableworkflow_test.cpp mibenvironmentextractor.cpp mibengine.cpp mibenvironmentregistry.cpp
+        querybindingworkflow_test.cpp snmpsingleoperation.cpp snmpquerytext.cpp
+        querytextworkflow_test.cpp
+        snmpwalkoperation.cpp snmpwalkasyncrunner.cpp snmpwalkasyncrunner.h
+        snmprequestconfig.cpp snmprequestcontext.cpp snmptableoperation.cpp
+        tabletraversal.cpp tableindex.cpp snmpreport.cpp)
+    target_compile_definitions(snmpb_query_results_test PRIVATE SNMPB_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     set_target_properties(snmpb_query_results_test PROPERTIES AUTOMOC ON)
-    target_link_libraries(snmpb_query_results_test PRIVATE Qt6::Widgets)
+    target_link_libraries(snmpb_query_results_test PRIVATE Qt6::Widgets snmpb_libsmi snmpb_snmp_pp snmpb_libtomcrypt)
     add_test(NAME snmpb.query-results COMMAND ${CMAKE_COMMAND} -E env
         "QT_QPA_PLATFORM=offscreen" $<TARGET_FILE:snmpb_query_results_test>)
     set_tests_properties(snmpb.query-results PROPERTIES TIMEOUT 30)
+    add_test(NAME snmpb.table-results-workflow COMMAND ${CMAKE_COMMAND} -E env
+        "QT_QPA_PLATFORM=offscreen" $<TARGET_FILE:snmpb_query_results_test> --table-workflow)
+    snmpb_configure_qt_test_runtime(snmpb.table-results-workflow)
+    set_tests_properties(snmpb.table-results-workflow PROPERTIES TIMEOUT 30)
+    add_test(NAME snmpb.binding-results-workflow COMMAND ${CMAKE_COMMAND} -E env
+        "QT_QPA_PLATFORM=offscreen" $<TARGET_FILE:snmpb_query_results_test> --binding-workflow)
+    snmpb_configure_qt_test_runtime(snmpb.binding-results-workflow)
+    set_tests_properties(snmpb.binding-results-workflow PROPERTIES TIMEOUT 40)
+    add_test(NAME snmpb.text-results-workflow COMMAND ${CMAKE_COMMAND} -E env
+        "QT_QPA_PLATFORM=offscreen" $<TARGET_FILE:snmpb_query_results_test> --text-workflow)
+    snmpb_configure_qt_test_runtime(snmpb.text-results-workflow)
+    set_tests_properties(snmpb.text-results-workflow PROPERTIES TIMEOUT 60)
 
     add_executable(snmpb_credentials_dialog_test
         credentialsdialog.cpp credentialsdialog.h

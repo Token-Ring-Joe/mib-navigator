@@ -20,6 +20,8 @@
 #ifndef MIBEDITOR_H
 #define MIBEDITOR_H
 
+#include "mibactivity.h"
+
 #include <qwidget.h>
 #include <qlabel.h>
 #include <qtextedit.h>
@@ -43,11 +45,14 @@ class MibEditor: public QObject
 signals:
     // Emitted after the editor writes a MIB file to disk.
     void FileSaved(const QString &path);
+    void VerificationStarted();
     void VerificationFinished(bool currentDocument);
+    void VerificationReported(const MibTaskCompletion &completion);
 
 public:
     MibEditor(Snmpb *snmpb);
     bool VerificationRunning() const { return verificationRunning; }
+    const QString &VerificationFile() const { return verifiedFile; }
     void ErrorHandler(char *path, int line, int severity, 
                       char *msg, char *tag);
     const QList<MibDiagnosticRecord> &Diagnostics() const { return diagnostics; }

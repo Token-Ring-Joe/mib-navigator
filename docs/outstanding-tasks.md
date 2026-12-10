@@ -1,5 +1,13 @@
 # Outstanding work after owner approval — 2026-11-07
 
+**Current release scope (2026-12-09):** The 1.0.0 candidate includes packaged
+offline help, Grid/Bindings/Text Results, and the shared Inspector, Operations,
+Log, and Problems panel. The [redesign plan](redesign-plan.md) describes the
+current layout. RC2 is still the latest public release. Native CI for the
+Results and panel changes, desktop acceptance, any remaining authorized lab
+checks, and the owner's naming and publication decisions remain open. The
+older milestones below retain their dated evidence.
+
 **Current five-item follow-up (2026-11-29): completed at runtime `88647fa0`.**
 The unpublished handoff, restored native launch smoke, extracted-package workflows,
 scaled keyboard/theme checks and responsive/cancellable password work are implemented.

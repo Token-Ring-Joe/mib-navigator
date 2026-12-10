@@ -207,7 +207,7 @@ void QueryMacroRunner::receiveInstances(const SnmpInstanceResult &found) {
         found.transportStatus <= SNMPv3_USM_UNSUPPORTED_PRIVPROTOCOL) || found.snmpErrorStatus == SNMP_ERROR_AUTH_ERR ||
         (found.status == SnmpOperationStatus::SnmpError && !found.problem.isEmpty());
     QString detail;
-    if (found.status == SnmpOperationStatus::Cancelled || stopped) { emit requestFinished(tr("Stopped."), 0, true, false, false); abandon(); return; }
+    if (found.status == SnmpOperationStatus::Cancelled || stopped) { emit requestFinished(tr("Stopped."), 0, false, false, false, true); abandon(); return; }
     if (timeout) detail = tr("Timeout: the device did not answer while looking for instances.");
     else if (!found.problem.isEmpty()) detail = found.problem;
     else if (found.status == SnmpOperationStatus::SnmpError) detail = tr("SNMP error %1: the device refused to list instances.").arg(found.snmpErrorStatus);
@@ -281,7 +281,7 @@ void QueryMacroRunner::receiveTable(const SnmpTableResult &table) {
         group.problem = group.problem.isEmpty() ? line : group.problem + QLatin1Char(' ') + line;
     }
     emit requestFinished(detail.isEmpty() ? tr("Table returned %n row(s).", nullptr, int(table.rows.size())) : detail,
-        int(table.rows.size()), failed, timeout, refused);
+        int(table.rows.size()), failed, timeout, refused, table.status == SnmpOperationStatus::Cancelled);
     emit changed();
     if (refused) { finish(QueryMacroRunState::Refused, detail); return; }
     // A silent or failing device will not answer the rest of this group's rows either.

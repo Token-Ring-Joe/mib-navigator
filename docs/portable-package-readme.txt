@@ -1,5 +1,5 @@
-MIB Navigator release-candidate archive
-=====================================
+MIB Navigator portable archive
+==============================
 
 Extract the complete archive and keep its executable, runtime dependencies,
 resources and documentation together. Launch the executable for your platform:
@@ -23,9 +23,9 @@ agents.conf is left untouched; credentials are entered through Settings.
 Bundled MIB/PIB seeds are in bin/mibs and bin/pibs on Windows,
 share/snmpb/mibs and share/snmpb/pibs on Linux, and the app bundle's Resources
 on macOS. License materials are under share/snmpb/licenses in the package.
-See release-notes.md, security.md and release-candidate-validation.md
-for capabilities, platform checks and known limitations.
+Press F1 to open the packaged offline help, or open
+share/snmpb/help/index.html in a browser. See getting-started.md for the first
+session and release-notes.md for changes and known limitations. See security.md
+for credential storage.
 
-This release is intended for release-candidate evaluation. Back up existing
-SnmpB configuration before testing an upgrade. Perform device operations only
-against explicitly authorized lab targets and use safe objects for SET testing.
+Back up existing SnmpB configuration before upgrading.

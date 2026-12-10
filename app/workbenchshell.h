@@ -5,6 +5,7 @@
 #include <QList>
 #include <QObject>
 
+class QAction;
 class QBoxLayout;
 class QDockWidget;
 class QGridLayout;
@@ -29,13 +30,14 @@ public:
         QWidget *editor = nullptr;
         QWidget *search = nullptr;
         QWidget *traps = nullptr;
-        QWidget *log = nullptr; // request Log: a permanent top-level workspace
         QWidget *watch = nullptr; // permanent local Query tab
         QWidget *macros = nullptr; // offline definitions; execution is owned outside the widget
     };
     struct BottomPages {
-        QWidget *output = nullptr;
+        QWidget *operations = nullptr; // foreground SNMP activity
+        QWidget *log = nullptr; // shared request history
         QWidget *problems = nullptr; // shown only while the MIBs workspace is active
+        QWidget *queryProblems = nullptr; // foreground request problems in Query
     };
 
     WorkbenchShell(QMainWindow *window, QWidget *centralRoot, QGridLayout *centralLayout,
@@ -52,13 +54,13 @@ public:
     void setBottomPageVisible(QWidget *page, bool visible);
     void showMibLibrary(int mode); // 0 Library, 1 Profiles, 2 Editor
     void setPanelExpanded(bool expanded);
-    void setActivityCounts(int running, int problems);
+    bool isPanelExpanded() const { return panelExpanded; }
+    void setActivityCounts(int running, int queryProblems, int mibProblems, int backgroundProblems);
     void setQueryControls(QWidget *controls);
-    bool isFullPage() const { return outsideQuery; }
+    bool isFullPage() const;
     void restorePresentationState();
     void savePresentationState() const;
 
-    QDockWidget *inspectorDock() const { return inspectorPanel; }
     QDockWidget *bottomDock() const { return bottomPanel; }
     QSplitter *treeSplitter() const { return contentSplitter; }
     QMenu *viewMenu() const { return view; }
@@ -66,12 +68,14 @@ public:
 
 signals:
     void mibLibraryModeRequested(int mode);
+    void backgroundProblemsRequested();
 
 private:
     void buildViewMenu(QMainWindow *window);
-    void updateWorkspace();
+    void showBackgroundProblems();
     void updatePanelControls();
     void updateBottomPages();
+    void rememberBottomPage(QWidget *page);
 
     QMainWindow *mainWindow;
     QTabWidget *workspaceTabs;
@@ -82,20 +86,25 @@ private:
     QHash<QWidget *, QString> bottomTitles;
     QHash<QWidget *, QString> bottomIds;
     QSplitter *contentSplitter;
-    QDockWidget *inspectorPanel;
+    QWidget *inspectorPage;
     QDockWidget *bottomPanel;
     QTabWidget *bottomTabs;
     QToolBar *headerBar;
     QToolButton *panelButton;
     QLabel *activityStatus;
+    QToolButton *problemButton;
+    QAction *queryProblemsLink;
+    QAction *mibProblemsLink;
+    QAction *backgroundProblemsLink;
     QMenu *view = nullptr;
-    bool outsideQuery = false;
-    bool inspectorShown = true;
     int panelHeight = 300;
     QWidget *problemPage = nullptr; // owned by bottomTabs
+    QWidget *queryProblemPage = nullptr; // owned by bottomTabs
     bool problemsAvailable = false;
-    QString sharedPanelId = QStringLiteral("output");
-    QString mibPanelId = QStringLiteral("output");
+    bool panelExpanded = false;
+    QString sharedPanelId = QStringLiteral("inspector");
+    bool preferProblemsInMibs = false;
+    bool preferProblemsInQuery = false;
     QString pendingPanelId; // wait for the initial MIB report before restoring Problems
 };
 

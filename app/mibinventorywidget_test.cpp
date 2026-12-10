@@ -2,9 +2,14 @@
 #include "mibdownloadtransport.h"
 #include "mibcollection.h"
 #include "miblibrarywidget.h"
+#include "operationspanel.h"
+#include "requestlog.h"
+#include "requestlogpanel.h"
 
+#include <QAction>
 #include <QApplication>
 #include <QCheckBox>
+#include <QClipboard>
 #include <QDir>
 #include <QDialog>
 #include <QFile>
@@ -39,10 +44,11 @@ namespace {
 class IdleTransport : public MibDownloadTransport
 {
 public:
-    void get(const QUrl &url) override { requested = url; }
+    void get(const QUrl &url) override { requested = url; ++requests; }
     void cancel() override {}
     void finishWithError() { MibDownloadResult result; result.error = "scripted"; emit finished(result); }
     QUrl requested;
+    int requests = 0;
 };
 bool check(bool value, const char *message) { if (!value) std::cerr << message << '\n'; return value; }
 void writeMib(const QString &path, const QByteArray &content)
@@ -207,6 +213,8 @@ int main(int argc, char **argv)
     const int beforeInitialRefresh = planBuilds;
     widget.beginInitialRefresh(1);
     widget.beginInitialRefresh(2);
+    ok &= check(widget.activeTasks().contains("Loading the MIB Library"),
+                "initial preparation reports Library activity even when a newer generation is queued");
     QElapsedTimer initialWait; initialWait.start();
     while (!widget.initialRefreshReady() && initialWait.elapsed() < 5000) {
         application.processEvents();
@@ -217,6 +225,8 @@ int main(int argc, char **argv)
                 "stale Catalog preparation is rejected and current result publishes once on GUI thread");
     ok &= check(planBuilds == beforeInitialRefresh,
                 "publishing the initial Catalog does not plan the active Profile on the UI thread");
+    ok &= check(!widget.activeTasks().contains("Loading the MIB Library"),
+                "publishing the current generation clears initial Library activity");
     int runtimeSelectionRequests = 0;
     QObject::connect(&widget, &MibLibraryWidget::profileSelectionChanged,
                      [&runtimeSelectionRequests](const QString &, const MibEffectivePlan &) {
@@ -526,12 +536,69 @@ int main(int argc, char **argv)
                 "IANA selection enables downloads and respects active-profile editability");
     ok &= check(refresh->isEnabled() && !updates && !cancel->isVisible(),
                 "catalog actions are selection-independent and Cancel is hidden while idle");
+    QList<MibTaskCompletion> taskOutcomes;
+    QObject catalogObserver;
+    QObject::connect(&widget, &MibLibraryWidget::taskCompleted, &catalogObserver,
+        [&taskOutcomes](const MibTaskCompletion &completion) { taskOutcomes.append(completion); });
+    RequestLog requestLog;
+    QAction stop;
+    OperationsPanel operations(&requestLog, &stop);
+    operations.setRetryHandlers(
+        [&widget](const MibTaskRetry &retry) { return widget.retryBlockReason(retry); },
+        [&widget](const MibTaskRetry &retry) { widget.retryTask(retry); });
+    QObject::connect(&widget, &MibLibraryWidget::taskCompleted, &operations, &OperationsPanel::addBackgroundCompletion);
+    QObject::connect(&widget, &MibLibraryWidget::activityChanged, &operations,
+        [&] { operations.setBackgroundTasks(widget.activeTasks()); });
+    auto *history = operations.findChild<QComboBox *>("OperationsHistoryKind");
+    auto *retry = operations.findChild<QPushButton *>("OperationsRetry");
+    auto *outcomes = operations.findChild<QTableWidget *>("OperationsRecentRequests");
+    ok &= check(retry->isHidden(), "Query history does not offer Retry");
+    history->setCurrentIndex(1);
     refresh->click(); application.processEvents();
     ok &= check(cancel->isVisible() && !refresh->isEnabled() && transport.requested.isValid(),
                 "Cancel is visible during scripted catalog refresh");
+    ok &= check(widget.activeTasks().contains("Refreshing the IANA catalog"),
+                "the pending catalog request reports its background activity");
     transport.finishWithError(); application.processEvents();
     ok &= check(!cancel->isVisible(), "Cancel hides after catalog operation finishes");
+    ok &= check(!widget.activeTasks().contains("Refreshing the IANA catalog"),
+                "catalog failure clears the active refresh");
+    ok &= check(taskOutcomes.size() == 1 && taskOutcomes.last().outcome == MibTaskOutcome::Failed &&
+                taskOutcomes.last().detail.contains("scripted"), "catalog failure reports its reason for history");
+    refresh->click(); cancel->click();
+    MibDownloadResult cancelledCatalog;
+    cancelledCatalog.cancelled = true;
+    emit transport.finished(cancelledCatalog);
+    ok &= check(taskOutcomes.size() == 2 && taskOutcomes.last().outcome == MibTaskOutcome::Cancelled,
+                "cancelling a catalog refresh is recorded separately from failure");
     iana->close();
+    outcomes->selectRow(0);
+    ok &= check(!retry->isEnabled(), "a cancelled history entry cannot be retried");
+    outcomes->selectRow(1);
+    const int requestsBeforeRetry = transport.requests;
+    ok &= check(retry->isEnabled(), "a failed IANA refresh offers Retry");
+    retry->click(); retry->click();
+    ok &= check(transport.requests == requestsBeforeRetry + 1 && !retry->isEnabled() && !iana->isVisible(),
+                "Retry starts one catalog request and leaves the catalog dialog closed");
+    transport.finishWithError();
+    ok &= check(outcomes->rowCount() == 3 && outcomes->currentRow() == 2 && retry->isEnabled(),
+                "the new outcome is added without changing the selected failure");
+    operations.showBackgroundProblems();
+    ok &= check(history->currentText() == "Background MIB problems" && outcomes->rowCount() == 2 &&
+                operations.backgroundProblemCount() == 2,
+                "background problems show actual catalog failures and exclude cancellation");
+    outcomes->selectRow(0);
+    operations.addBackgroundCompletion({"Verify MIB", "test.mib", MibTaskOutcome::Issues, "Test warning"});
+    operations.addBackgroundCompletion({"Verify MIB", "test.mib", MibTaskOutcome::Completed, "Clean"});
+    operations.addBackgroundCompletion({"Verify MIB", "test.mib", MibTaskOutcome::Superseded, "Changed"});
+    ok &= check(outcomes->rowCount() == 3 && operations.backgroundProblemCount() == 3 &&
+                outcomes->currentRow() == 1 && retry->isEnabled() && outcomes->item(0, 1)->text() == "Verify MIB",
+                "warnings enter background problems and the selected retry stays available");
+    for (int index = 0; index < 24; ++index)
+        operations.addBackgroundCompletion({"Verify MIB", "test.mib", MibTaskOutcome::Completed, "Clean"});
+    ok &= check(outcomes->rowCount() == 0 && operations.backgroundProblemCount() == 0 && !retry->isEnabled(),
+                "eviction clears background problems and stale retry selection together");
+    history->setCurrentIndex(1);
     bool resolveButtonFound = false;
     for (QPushButton *button : widget.findChildren<QPushButton *>())
         resolveButtonFound |= button->text() == "Resolve Dependencies";
@@ -636,6 +703,21 @@ int main(int argc, char **argv)
                 "asynchronous dependency failure restores controls and preserves the error");
     ok &= check(dependencyChecks == 2,
                 "library-wide dependency refresh does not become Profile UI state");
+    {
+        auto expired = taskOutcomes.last().retry;
+        expired.libraryRoot += "/removed-library";
+        ok &= check(!widget.retryBlockReason(expired).isEmpty(), "changing the Library invalidates old dependency retries");
+        widget.retryTask(expired);
+        ok &= check(dependencyChecks == 2, "a stale retry runs no dependency check");
+        outcomes->selectRow(0);
+        ok &= check(retry->isEnabled(), "a dependency check failure offers Retry");
+        retry->click();
+        ok &= check(dependencyChecks == 3 && !checkAction->isEnabled() && !retry->isEnabled(),
+                    "Retry runs the existing dependency workflow and disables duplicate clicks");
+        finishDependencyCheck({});
+        ok &= check(outcomes->item(0, 3)->text() == "Completed" && outcomes->item(1, 3)->text() == "Failed",
+                    "a successful retry adds an outcome and preserves the original failure");
+    }
     {
         auto *temporary = new MibLibraryWidget({}, nullptr, &transport, callbacks);
         temporary->findChild<QPushButton *>("MibLibraryCheckDependencies")->click();
@@ -958,6 +1040,8 @@ int main(int argc, char **argv)
         catalog->selectRow(0);
         downloads.findChild<QPushButton *>("MibLibraryInstallWithDependencies")->click();
         ok &= check(downloadTransport.requested.isValid(), "IANA Add starts one scripted download");
+        ok &= check(downloads.activeTasks().contains("Downloading MIB files"),
+                    "the Library reports an active download");
         downloads.selectProfile(other); dialog->close();
         MibDownloadResult result; result.initialUrl = downloadTransport.requested;
         result.finalUrl = result.initialUrl; result.httpStatus = 200;
@@ -967,8 +1051,68 @@ int main(int argc, char **argv)
                     downloads.currentProfile().id == other && !dialog->isVisible() &&
                     downloads.findChild<QLabel *>("IanaStatus")->text() == "Scripted download complete",
                     "IANA completion retains its destination, Query profile and closed-window state");
+        ok &= check(!downloads.activeTasks().contains("Downloading MIB files"),
+                    "the Library clears the download activity after completion");
         QSettings().setValue("mib-library/root", savedRoot);
         QSettings().setValue("mib-library/current-profile", savedActive);
+    }
+    {
+        RequestLog bounded(nullptr, 3);
+        RequestLogPanel problems(&bounded, nullptr, RequestLogPanel::View::QueryProblems);
+        auto *rows = problems.findChild<QTableWidget *>("QueryProblemsTable");
+        auto *copyReport = problems.findChild<QPushButton *>("QueryProblemsCopy");
+        auto *filter = problems.findChild<QLineEdit *>("QueryProblemsFilter");
+        const auto first = bounded.begin("Get", "test:161", "SNMPv2c", "1.3.6.1.1", RequestOrigin::Foreground);
+        const auto second = bounded.begin("GetNext", "test:161", "SNMPv2c", "1.3.6.1.2", RequestOrigin::Foreground);
+        ok &= check(rows->rowCount() == 0 && !copyReport->isEnabled(), "running requests do not appear as problems");
+        bounded.finish(second, "Timeout: did not answer", 0, RequestOutcome::TimedOut);
+        bounded.finish(first, "Refused test request", 0, RequestOutcome::Refused);
+        bounded.finish(bounded.begin("Watch poll", "test", "SNMPv2c", "1"), "Background failure", 0, RequestOutcome::Failed);
+        ok &= check(rows->rowCount() == 2 && rows->item(0, 1)->text() == "Get" && copyReport->isEnabled(),
+                    "Query Problems includes only foreground failures, in request order");
+        copyReport->click();
+        const QString report = QApplication::clipboard()->text();
+        ok &= check(report.contains("Refused test request") && report.contains("Timeout") && !report.contains("Watch poll"),
+                    "Copy report uses the same filtered source as the visible table");
+        filter->setText("  Did Not Answer  ");
+        copyReport->click();
+        ok &= check(rows->rowCount() == 1 && rows->item(0, 1)->text() == "GetNext" &&
+                    QApplication::clipboard()->text().contains("1.3.6.1.2") &&
+                    !QApplication::clipboard()->text().contains("Refused"),
+                    "filter matches detail case-insensitively and Copy report copies only visible rows");
+        filter->setText("1.3.6.1.1");
+        ok &= check(rows->rowCount() == 1 && rows->item(0, 1)->text() == "Get", "filter also matches the OID");
+        filter->setText("no match");
+        ok &= check(rows->rowCount() == 0 && !copyReport->isEnabled(), "no matching rows disables Copy report");
+        filter->clear();
+        ok &= check(rows->rowCount() == 2 && copyReport->isEnabled(), "clearing the filter restores both failures");
+        const auto stopped = bounded.begin("Walk", "test", "SNMPv2c", "1", RequestOrigin::Foreground);
+        bounded.finish(stopped, "Cancelled on request", 0, RequestOutcome::Stopped);
+        ok &= check(rows->rowCount() == 1 && rows->item(0, 1)->text() == "GetNext",
+                    "a stopped query is excluded and an evicted failure disappears");
+        bounded.clear();
+        ok &= check(rows->rowCount() == 0 && !copyReport->isEnabled(), "clearing Log clears the derived problems report");
+    }
+    {
+        RequestLog history;
+        RequestLogPanel log(&history);
+        auto *rows = log.findChild<QTableWidget *>("RequestLogTable");
+        log.resize(800, 260);
+        log.show();
+        quint64 inspectedId = 0;
+        for (int index = 0; index < 45; ++index) {
+            const auto id = history.begin("Get", "test", "SNMPv2c", "1");
+            if (index == 18) inspectedId = id;
+        }
+        application.processEvents();
+        log.focusRequest(inspectedId);
+        const int scrollBefore = rows->verticalScrollBar()->value();
+        history.finish(history.begin("Watch poll", "other", "SNMPv2c", "2"), "OK", 1);
+        application.processEvents();
+        const auto *selected = rows->item(rows->currentRow(), 0);
+        ok &= check(scrollBefore > 0 && rows->verticalScrollBar()->value() == scrollBefore &&
+                    selected && selected->isSelected() && selected->data(Qt::UserRole).toULongLong() == inspectedId,
+                    "a new Watch poll leaves the revealed request selected and in view");
     }
     return ok ? 0 : 1;
 }

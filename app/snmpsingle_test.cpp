@@ -248,6 +248,8 @@ void presentation()
     check(errorText.contains("ERROR on varbind #2: 1.3.6.1.2.1.1.9.0") && errorText.contains("Variable does not exist") &&
               !errorText.contains("1: 1.3.6.1.2.1.1.1.0") && text.rows.size() == 2 && text.objects == 3,
           "a device error highlights the varbind its error-index names; earlier varbinds are not repeated");
+    check(text.statusHtml.contains("color=red") && text.rows.first().problem.contains("Variable does not exist") &&
+          !text.rows.last().problem.isEmpty(), "read errors remain visible in typed Results and status without the retired Output transcript");
     text = FormatSingleResult(result, resolved(node), false);
     check(plain(text.paragraphs.first()).contains("ERROR on varbind #2") && text.rows.size() == 1 && text.objects == 2,
           "for a known object the answer ends at the varbind the error names");
@@ -337,7 +339,7 @@ void sets()
 
     // A successful Set lists what the device now holds and ends with its own finish line.
     SnmpQueryText text = FormatSetResult(result, unresolved());
-    check(text.paragraphs.size() == 1 && text.statusHtml.isEmpty() && text.objects == 2 &&
+    check(text.paragraphs.size() == 1 && text.statusHtml.contains("SET confirmed") && text.objects == 2 &&
               text.paragraphs.first().startsWith("1: 1.3.6.1.4.1.999.1.0    <font color=blue>7</font><br>2: ") &&
               text.paragraphs.first().endsWith("-----SNMP set finished-----<br>") &&
               !text.paragraphs.first().contains("Total #"),
@@ -362,12 +364,12 @@ void sets()
         check(unknown.contains("ERROR on varbind #2: 1.3.6.1.4.1.999.2.0") && unknown.contains(c.name) &&
                   unknown.contains(c.meaning) && unknown.contains(QString("(SNMP error %1)").arg(c.code)) &&
                   !unknown.contains("SNMP: ") && unknown.contains("3: 1.3.6.1.4.1.999.3.0") &&
-                  unknown.endsWith("-----SNMP set finished-----") && text.statusHtml.isEmpty(),
+                  unknown.endsWith("-----SNMP set finished-----") && text.statusHtml.contains(c.name),
               "a Set error names the failing varbind and the status in plain English");
         text = FormatSetResult(result, resolved(node));
         check(plain(text.paragraphs.first()).contains("ERROR on varbind #2") &&
-                  plain(text.paragraphs.first()).contains(c.name) && text.objects == 2,
-              "and for a known object the answer ends at the failing varbind");
+                  plain(text.paragraphs.first()).contains(c.name) && text.objects == 3 && text.rows.size() == 3 && text.rows[1].requestedOnly,
+              "all attempted values remain available even when protocol text ends at the failing binding");
     }
     // A Get keeps the wording it always had.
     ScriptedSnmpTransport get(config(SnmpRequestVersion::V1));
@@ -381,7 +383,7 @@ void sets()
     noIndex.append(deviceError(SNMP_ERROR_NOT_WRITEABLE, 0, {"1.3.6.1.4.1.999.1.0"}));
     text = FormatSetResult(run(noIndex, SnmpRequestOperation::Set, setList({{"a", 1}})), unresolved());
     check(text.paragraphs.size() == 1 && plain(text.paragraphs.first()).contains("notWritable") &&
-              text.paragraphs.first().contains("color=red") && text.rows.isEmpty(),
+              text.paragraphs.first().contains("color=red") && text.rows.size() == 1 && text.rows.first().requestedOnly,
           "a Set error without an index is explained too");
 
     // Timeout, REPORT and the item 2 USM codes.

@@ -107,14 +107,21 @@ Get Next, Get Bulk, Walk, Table and Set. Results appear in the
 - The search box above the Tree shows the selected object's OID. Click in it and type
   a name or a numeric OID to search every MIB in your collection.
 - **Results** shows the module, object and instance, the value and the received
-  type. Right-click a column heading to choose which columns appear. Warnings
-  mark values that do not match what the MIB allows.
+  type. Tables open in **Grid**. Choose **Bindings** to see individual received
+  values or **Text** to read the response. Switch between **Interpreted** and
+  **Raw** and filter or copy the results. Changing the view uses the same captured
+  response. Warnings mark values that do not match what the MIB allows.
+- Select a result and open **View → Inspector** to see its full OID and captured
+  MIB definition. For a SET, Results shows the returned value on success. A
+  rejected or unanswered SET shows the requested value as **unconfirmed**.
+  After a timeout, check the value before retrying because the device may have
+  applied the change.
 - Right-click a value for **Watch** to poll it at an interval, with the change and
   rate since the last poll.
 - **Macros** saves a query (scalars, specific instances or whole tables) so you can
   run it again.
-- If an SNMPv3 request fails, the message explains the likely cause: wrong user,
-  authentication, privacy passphrase, security level or context.
+- An SNMPv3 error report can identify an authentication, privacy, user, or
+  context problem. A timeout shows that the device did not answer.
 
 ## 6. Check your MIBs
 
@@ -135,12 +142,24 @@ selected MIB profile. For a mix of vendors, make a Custom profile that holds
 the MIBs of all of them. Receiving traps may need elevated rights or a port
 above 1024, depending on your system.
 
-## 8. Log
+## 8. Inspector, Operations, Log, and Problems
 
-The **Log** tab lists every request the application sent, with the target, the
-credential used, how it ended and how long it took, including each Watch poll. It
-never records passwords or community strings. **Output** and **Problems** stay in the
-Operations panel at the bottom of the window.
+Use **Panel** or **Ctrl+J** to show or hide the bottom panel. **View → Inspector**
+opens the details for the selected tree object or result. **View → Operations**
+shows active work and recent outcomes. Use **Stop** for a running foreground
+query. Choose **Background MIB work** in History to see completed Library,
+Editor, and profile tasks. **Retry** is available for an eligible failed
+dependency check or IANA catalog refresh.
+
+**View → Log** opens the session request history, including Watch polls. It
+records the target, credential identity, outcome, and elapsed time. Passwords and
+community strings are excluded.
+
+**View → Query Problems** shows failures from foreground queries. Filter by
+target, OID, outcome, or detail, then use **Copy report** to copy the matching rows.
+Select a failure and choose **Show in Log** to see its request in the full history.
+The connection bar's **Problems** menu also links to the MIB profile report and
+recent background MIB problems when they are available.
 
 ## Release status and known limits
 

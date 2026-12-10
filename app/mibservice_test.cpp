@@ -7,10 +7,13 @@
 #include "mibmodelview.h"
 
 #include <QApplication>
+#include <QAbstractTextDocumentLayout>
 #include <QFile>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QTextStream>
+#include <QTextBlock>
+#include <QTextDocument>
 #include <QSortFilterProxyModel>
 #include <algorithm>
 
@@ -233,6 +236,17 @@ int main(int argc, char **argv)
           visibleTree.selectedOid() == "1.3.6.1.2.1.1.1" &&
           details.contains("sysDescr") && details.contains("SNMPv2-MIB"),
           "visible QTreeView uses filtered value model and value-based details");
+    QTextDocument inspector;
+    inspector.setHtml(details);
+    inspector.setTextWidth(900);
+    const auto description = inspector.find("Description");
+    const auto module = inspector.find("SNMPv2-MIB");
+    const auto *inspectorLayout = inspector.documentLayout();
+    const auto descriptionBounds = inspectorLayout->blockBoundingRect(description.block());
+    const auto moduleBounds = inspectorLayout->blockBoundingRect(module.block());
+    check(!description.isNull() && !module.isNull() &&
+          descriptionBounds.left() > moduleBounds.left() && descriptionBounds.top() <= moduleBounds.top(),
+          "tree Inspector renders description beside the object properties");
     const QString retainedOid = model.oidForIndex(sysDescr);
 
     MibTreeNodeRecord tableFixture;

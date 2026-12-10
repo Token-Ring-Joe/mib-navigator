@@ -12,6 +12,7 @@ struct SnmpSingleResult
 {
     SnmpOperationStatus status = SnmpOperationStatus::TransportFailure;
     Pdu pdu;                     // the response, also when the device answered with an error
+    QVector<Vb> requested;       // SET attempts, retained even when no response arrives
     int transportStatus = 0;
     int snmpErrorStatus = 0;
     int snmpErrorIndex = 0;

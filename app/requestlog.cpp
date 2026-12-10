@@ -42,13 +42,21 @@ QString RequestLogAsText(const QList<RequestLogEntry> &entries)
     return text;
 }
 
+bool IsForegroundRequestProblem(const RequestLogEntry &entry)
+{
+    return entry.origin == RequestOrigin::Foreground &&
+        (entry.outcome == RequestOutcome::Failed || entry.outcome == RequestOutcome::TimedOut ||
+         entry.outcome == RequestOutcome::Refused);
+}
+
 RequestLog::RequestLog(QObject *parent, int limit) : QObject(parent), maxEntries(qMax(1, limit)) {}
 
 quint64 RequestLog::begin(const QString &operation, const QString &target, const QString &identity,
-                          const QString &oid)
+                          const QString &oid, RequestOrigin origin)
 {
     RequestLogEntry e;
     e.id = nextId++;
+    e.origin = origin;
     e.started = QDateTime::currentDateTime();
     e.operation = operation; e.target = target; e.identity = identity; e.oid = oid;
     list.append(e);

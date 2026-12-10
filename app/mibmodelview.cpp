@@ -1,5 +1,6 @@
 #include "mibmodelview.h"
 
+#include "inspectorlayout.h"
 #include "mibtreemodel.h"
 #include "tablenodevalidation.h"
 
@@ -217,12 +218,15 @@ QString MibModelView::detailsFor(const QModelIndex &index) const
         for (const QString &item : index.data(role).toStringList()) escaped.append(item.toHtmlEscaped());
         return escaped.join(QStringLiteral("<br>"));
     };
-    QString text = QStringLiteral("<h3>%1</h3><p><b>%2</b><br><tt>%3</tt></p><table cellpadding=\"4\" cellspacing=\"0\" width=\"100%\">")
-        .arg(index.data(Qt::DisplayRole).toString().toHtmlEscaped(), tr("OID"), value(MibTreeModel::OidRole));
+    const QString heading = QStringLiteral("<h3>%1</h3>")
+        .arg(index.data(Qt::DisplayRole).toString().toHtmlEscaped());
+    QString text = QStringLiteral("<table cellpadding=\"2\" cellspacing=\"0\">");
     const auto row = [&text](const QString &label, const QString &content) {
         if (!content.isEmpty())
-            text += QStringLiteral("<tr><td><b>%1:</b></td><td>%2</td></tr>").arg(label, content);
+            text += QStringLiteral("<tr><td valign=\"top\"><b>%1:</b></td><td>%2</td></tr>")
+                .arg(label.toHtmlEscaped(), content);
     };
+    row(tr("OID"), QStringLiteral("<tt>%1</tt>").arg(value(MibTreeModel::OidRole)));
     row(tr("Module"), value(MibTreeModel::ModuleRole));
     const int kind = index.data(MibTreeModel::NodeKindRole).toInt();
     QString structure;
@@ -239,13 +243,14 @@ QString MibModelView::detailsFor(const QModelIndex &index) const
     row(tr("Status"), value(MibTreeModel::StatusRole));
     row(tr("Units"), value(MibTreeModel::UnitsRole));
     text += QStringLiteral("</table>");
+    QString notes;
     for (const auto &section : {QPair<int, QString>{MibTreeModel::DescriptionRole, tr("Description")},
                                {MibTreeModel::ReferenceRole, tr("Reference")}}) {
         const QString content = index.data(section.first).toString();
-        if (!content.isEmpty()) text += QStringLiteral("<h4>%1</h4>%2")
-            .arg(section.second, Qt::convertFromPlainText(content));
+        if (!content.isEmpty()) notes += QStringLiteral("<p style=\"margin-top: 0px\"><b>%1</b></p>%2")
+            .arg(section.second.toHtmlEscaped(), Qt::convertFromPlainText(content));
     }
-    return text;
+    return heading + InspectorColumns(text, notes, 45);
 }
 
 void MibModelView::contextMenuEvent(QContextMenuEvent *event)
