@@ -205,7 +205,7 @@ function(run_scenario name)
         endif()
         set(SNMPB_TOLERANCE_SELECTED TRUE PARENT_SCOPE)
     endif()
-    cmake_parse_arguments(S "DEPENDENCY_CHECK;REQUIRE_EXIT_ZERO;ALLOW_EXIT_ONE;LIVE;LIVE_SINGLE;NO_STANDARDS_SCOPE;BROKEN_SMI" ""
+    cmake_parse_arguments(S "DEPENDENCY_CHECK;REQUIRE_EXIT_ZERO;ALLOW_EXIT_ONE;LIVE;LIVE_SINGLE;NO_STANDARDS_SCOPE;BROKEN_SMI;BUILTIN_STANDARDS" ""
         "FILES;ROOTS;MODIFIED_ROOTS;UNRESOLVED;EXPECT;REJECT;EDIT_FILE;EDIT_FROM;EDIT_TO;LIVE_TABLE;LIVE_WALK;LIVE_BIGWALK;LIVE_CREDENTIAL" ${ARGN})
     set(dir "${SNMPB_TOLERANCE_DIR}/${name}")
     set(library "${dir}/MIB-Library")
@@ -213,6 +213,10 @@ function(run_scenario name)
     foreach(module SNMPv2-SMI SNMPv2-TC SNMPv2-CONF SNMPv2-MIB)
         file(COPY "${SNMPB_SOURCE_DIR}/libsmi/mibs/ietf/${module}" DESTINATION "${library}/Standards")
     endforeach()
+    if(S_BUILTIN_STANDARDS)
+        file(GLOB standards_files "${SNMPB_SOURCE_DIR}/libsmi/mibs/ietf/*" "${SNMPB_SOURCE_DIR}/libsmi/mibs/iana/*")
+        file(COPY ${standards_files} DESTINATION "${library}/Standards")
+    endif()
     if(S_BROKEN_SMI)
         file(READ "${library}/Standards/SNMPv2-SMI" smi_text)
         string(REPLACE "TimeTicks ::=" "TimeTicksGone ::=" smi_text "${smi_text}")
@@ -257,6 +261,13 @@ function(run_scenario name)
         string(CONCAT extra_profiles_json
             ",{\"id\":\"custom.other\",\"manifestVersion\":1,\"name\":\"Other profile\",\"roots\":[],"
             "\"scope\":[{\"id\":\"collection:Standards\",\"path\":\"${library}/Standards\"}],\"type\":\"custom\"}")
+    endif()
+    if(S_BUILTIN_STANDARDS)
+        string(APPEND extra_profiles_json
+            ",{\"id\":\"builtin.standards-mib2\",\"name\":\"Standards / MIB-II\",\"type\":\"custom\","
+            "\"modules\":[\"SNMPv2-SMI\",\"SNMPv2-TC\",\"SNMPv2-CONF\",\"SNMPv2-MIB\","
+            "\"IF-MIB\",\"IP-MIB\",\"TCP-MIB\",\"UDP-MIB\",\"ENTITY-MIB\",\"HOST-RESOURCES-MIB\","
+            "\"BRIDGE-MIB\",\"Q-BRIDGE-MIB\",\"INET-ADDRESS-MIB\"]}")
     endif()
     set(standards_scope ",{\"id\":\"collection:Standards\",\"path\":\"${library}/Standards\"}")
     if(S_NO_STANDARDS_SCOPE)
@@ -570,10 +581,16 @@ endif()
 #     index column is not accessible and whose last column only one row has. SNMPv2c uses
 #     GETBULK, SNMPv1 uses GETNEXT and noSuchName; both must give the same three rows.
 if(SNMPB_PYTHON)
+    run_scenario(live-table-standards REQUIRE_EXIT_ZERO LIVE BUILTIN_STANDARDS
+        LIVE_TABLE "1.3.6.1.2.1.2.2,1.3.6.1.2.1.2.2.1"
+        FILES "Prod/GOOD-MIB=GOOD_MIB" ROOTS "GOOD-MIB@Prod/GOOD-MIB"
+        EXPECT "PASS: live-table: tree selection enables table query"
+               "LIVE-TABLE-ROWS 1"
+        REJECT "Abort, not a table or row entry" "FAIL")
     foreach(table_credential "Smoke lab - SNMPv2c" "Smoke lab - SNMPv1")
         string(REGEX REPLACE "[^A-Za-z0-9]+" "-" table_name "live-table-${table_credential}")
         run_scenario(${table_name} REQUIRE_EXIT_ZERO LIVE
-            LIVE_TABLE "1.3.6.1.4.1.90001.2.1" LIVE_CREDENTIAL "${table_credential}"
+            LIVE_TABLE "1.3.6.1.4.1.90001.2,1.3.6.1.4.1.90001.2.1" LIVE_CREDENTIAL "${table_credential}"
             FILES "Prod/GOOD-MIB=GOOD_MIB" ROOTS "GOOD-MIB@Prod/GOOD-MIB"
             EXPECT "LIVE-TABLE-HEADER Instance,Index,goodCount,goodNote"
                    "LIVE-TABLE-ROW 4.101.116.104.48,goodName=\"eth0\",10,"

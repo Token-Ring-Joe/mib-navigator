@@ -27,9 +27,11 @@ Public License version 3. The texts are in `share/snmpb/licenses/Qt/LGPL-3.0.txt
 - **How it is linked.** Qt is linked dynamically and is not modified. On Windows the Qt
   DLLs are in `bin/` and its plugins in `plugins/`; on macOS the Qt frameworks are inside
   `MIB Navigator.app/Contents/Frameworks`. You may replace them with another build of the
-  same Qt version. On Linux the program uses your system's Qt and bundles none.
-- **Which version.** The Windows and macOS archives list their Qt version and its parts
-  in `share/snmpb/licenses/Qt/*.spdx`.
+  same Qt version. Linux portable archives use system Qt; the Linux installer
+  dynamically links Qt from `/opt/mib-navigator/lib` and uses its private plugins.
+- **Which version.** Packages that bundle Qt list its version and parts in
+  `share/snmpb/licenses/Qt/*.spdx`; a standalone macOS app carries them in
+  `Contents/Resources/licenses/Qt`.
 - **Source code.** Qt's source for every version is available from
   <https://download.qt.io/official_releases/qt/> and <https://code.qt.io/>. If you
   cannot obtain it there, ask in the project's Issues and the maintainers will provide
@@ -38,6 +40,13 @@ Public License version 3. The texts are in `share/snmpb/licenses/Qt/LGPL-3.0.txt
 
 Other components shipped in the Windows archive are listed in
 `third-party-dependencies.md`.
+
+## ICU in the Linux installer
+
+The Linux installer bundles ICU 73.2 libraries supplied with the Qt SDK. Their
+Unicode and third-party notices are in `share/snmpb/licenses/ICU/ICU-73.2-LICENSE.txt`
+under the application's installation directory. ICU source is available from
+<https://github.com/unicode-org/icu/tree/release-73-2>.
 
 ## Microsoft runtime
 

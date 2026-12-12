@@ -1731,6 +1731,27 @@ int main( int argc, char ** argv )
             // Query Table through the connection bar: reads the table, then reports what the
             // user would see (rows, Index column, status line) and the text "Copy as CSV" copies.
             if (!smoke_live_target.isEmpty() && !smoke_live_table.isEmpty()) {
+                if (smoke_live_table == "1.3.6.1.2.1.2.2,1.3.6.1.2.1.2.2.1") {
+                    auto *profile = mw.findChild<QComboBox *>("MibBrowserProfileSelector");
+                    const int index = profile ? profile->findData("builtin.standards-mib2") : -1;
+                    check(index >= 0, "live-table: built-in Standards profile is available");
+                    if (index >= 0) {
+                        QEventLoop profileWait; QTimer limit; limit.setSingleShot(true);
+                        QObject::connect(&limit, &QTimer::timeout, &profileWait, &QEventLoop::quit);
+                        QObject::connect(snmpb.MibModuleObj(), &MibModule::profileRuntimeReady,
+                            &profileWait, [&](const QString &id) {
+                                if (id == "builtin.standards-mib2") profileWait.quit();
+                            });
+                        profile->setCurrentIndex(index);
+                        const auto current = snmpb.MibModuleObj()->CurrentEnvironment();
+                        if (!current || current->profileId() != "builtin.standards-mib2") {
+                            limit.start(60000); profileWait.exec();
+                        }
+                        const auto active = snmpb.MibModuleObj()->CurrentEnvironment();
+                        check(active && active->profileId() == "builtin.standards-mib2",
+                              "live-table: built-in Standards environment is active");
+                    }
+                }
                 QComboBox *targetBox = mw.findChild<QComboBox *>("ConnectionTarget");
                 QComboBox *credentialBox = mw.findChild<QComboBox *>("ConnectionCredential");
                 QLabel *requestStatus = mw.findChild<QLabel *>("StructuredQueryStatus");
@@ -1753,7 +1774,31 @@ int main( int argc, char ** argv )
                     poll.start(100); limit.start(60000);
                     if (QAction *watch = mw.findChild<QAction *>("ViewWatch")) watch->trigger();
                     const bool panelWasHidden = mw.findChild<QDockWidget *>("WorkbenchBottomDock")->isHidden();
-                    snmpb.AgentObj()->TableViewFrom(tableOid);
+                    snmpb.MainUI()->MIBTree->SelectFromOid(tableOid);
+                    check(snmpb.MainUI()->MIBTree->selectedOid() == tableOid &&
+                          snmpb.MainUI()->MIBTree->queryTableAvailable(),
+                          "live-table: tree selection enables table query");
+                    auto *queryTree = snmpb.MainUI()->MIBTree;
+                    QTimer::singleShot(0, queryTree, [&, queryTree]() {
+                        auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+                        auto *sub = menu ? menu->findChild<QMenu *>("QueryTableMenu") : nullptr;
+                        check(sub && sub->isEnabled(), "live-table: context menu offers table query");
+                        if (!sub) { if (menu) menu->close(); return; }
+                        menu->setActiveAction(sub->menuAction());
+                        QKeyEvent right(QEvent::KeyPress, Qt::Key_Right, Qt::NoModifier);
+                        QApplication::sendEvent(menu, &right);
+                        QTimer::singleShot(0, queryTree, [&, sub]() {
+                            auto *action = sub->findChild<QAction *>("QueryTableAllInstances");
+                            check(action && action->isEnabled(), "live-table: All Instances is available");
+                            if (!action) { sub->close(); return; }
+                            sub->setActiveAction(action);
+                            QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+                            QApplication::sendEvent(sub, &enter);
+                        });
+                    });
+                    QContextMenuEvent menuEvent(QContextMenuEvent::Keyboard, QPoint(4,4),
+                        queryTree->viewport()->mapToGlobal(QPoint(4,4)));
+                    QApplication::sendEvent(queryTree->viewport(), &menuEvent);
                     check(queryDocuments->currentWidget() == resultsPage &&
                           mw.findChild<QDockWidget *>("WorkbenchBottomDock")->isHidden() == panelWasHidden,
                           "live-table: a table query selects Results from Watch without changing panel visibility");
@@ -1944,7 +1989,8 @@ int main( int argc, char ** argv )
                     }
                     // Exercise the real table-level context menu, asynchronous discovery,
                     // decoded picker, exact row retrieval, captured connection, and Cancel.
-                    if (loopbackTable && fullTableRecords.size() > 1) {
+                    if (loopbackTable && tableOid.startsWith("1.3.6.1.4.1.90001.") &&
+                        tableOid != "1.3.6.1.4.1.90001.2" && fullTableRecords.size() > 1) {
                         for (int selectionPass = 0; selectionPass < 3; ++selectionPass) {
                             const bool cancelSelection = selectionPass == 2;
                             const QStringList wanted = fullTableRecords.at(selectionPass == 0 ? 1 : fullTableRecords.size()-1);

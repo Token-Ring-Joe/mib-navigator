@@ -270,6 +270,8 @@ set_target_properties(snmpb PROPERTIES
     MACOSX_BUNDLE ON
     MACOSX_BUNDLE_BUNDLE_NAME "MIB Navigator"
     MACOSX_BUNDLE_ICON_FILE "snmpb.icns"
+    MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+    MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
 )
 if(APPLE)
     set_target_properties(snmpb PROPERTIES OUTPUT_NAME "MIB Navigator")
@@ -280,6 +282,9 @@ if(UNIX AND NOT APPLE)
         PRIVATE
             SNMPB_INSTALL_DATA_RELATIVE_PATH="../${CMAKE_INSTALL_DATADIR}/snmpb"
     )
+    if(SNMPB_BUNDLE_LINUX_QT)
+        set_target_properties(snmpb PROPERTIES INSTALL_RPATH "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}")
+    endif()
 endif()
 
 target_include_directories(snmpb
@@ -350,6 +355,11 @@ install(TARGETS snmpb
     BUNDLE DESTINATION .
 )
 
+if(UNIX AND NOT APPLE)
+    install(FILES snmpb.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+    install(FILES images/snmpb.svg DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")
+endif()
+
 if(APPLE AND TARGET Qt6::QOffscreenIntegrationPlugin)
     # Include the headless platform before macdeployqt so the extra binary's
     # framework references are relocated and signed along with the application.
@@ -357,7 +367,7 @@ if(APPLE AND TARGET Qt6::QOffscreenIntegrationPlugin)
         DESTINATION "MIB Navigator.app/Contents/PlugIns/platforms")
 endif()
 
-if(WIN32 OR APPLE)
+if(WIN32 OR APPLE OR (UNIX AND SNMPB_BUNDLE_LINUX_QT))
     set(SNMPB_QT_DEPLOY_OPTIONS)
     if(MSVC)
         # CMake installs the selected toolchain's runtime above the app target.
@@ -366,6 +376,10 @@ if(WIN32 OR APPLE)
     if(APPLE AND TARGET Qt6::QOffscreenIntegrationPlugin)
         list(APPEND SNMPB_QT_DEPLOY_OPTIONS DEPLOY_TOOL_OPTIONS
             "-executable=MIB Navigator.app/Contents/PlugIns/platforms/$<TARGET_FILE_NAME:Qt6::QOffscreenIntegrationPlugin>")
+    endif()
+    if(UNIX AND NOT APPLE AND SNMPB_BUNDLE_LINUX_QT)
+        # Include both desktop backends and the headless backend used by tests.
+        list(APPEND SNMPB_QT_DEPLOY_OPTIONS INCLUDE_PLUGINS qxcb qwayland qoffscreen)
     endif()
     qt_generate_deploy_app_script(
         TARGET snmpb

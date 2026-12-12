@@ -1294,6 +1294,7 @@ void Snmpb::BindToGUI(QMainWindow* mw)
     showGuide->setShortcut(QKeySequence::HelpContents);
     const QDir executableDir(QCoreApplication::applicationDirPath());
     const QStringList helpCandidates = {
+        executableDir.filePath(QStringLiteral("../Resources/help/index.html")),
         executableDir.filePath(QStringLiteral("../share/snmpb/help/index.html")),
         executableDir.filePath(QStringLiteral("../../../../share/snmpb/help/index.html"))
     };

@@ -307,6 +307,7 @@ void MibModelView::contextMenuEvent(QContextMenuEvent *event)
     QMenu *tableMenu = menu.addMenu(tr("Query Table"));
     tableMenu->setObjectName("QueryTableMenu");
     QAction *tableAction = tableMenu->addAction(tr("All Instances"));
+    tableAction->setObjectName("QueryTableAllInstances");
     QAction *tableRowAction = tableMenu->addAction(tr("Select Instance..."));
     tableRowAction->setObjectName("QueryTableSelectInstance");
     QMenu *commandMenu = menu.addMenu(tr("Copy as Command"));

@@ -39,8 +39,10 @@ const QString widgetStyle = QStringLiteral(R"(
     QLineEdit, QComboBox, QSpinBox { padding: 4px 7px; min-height: 22px;
         border: 1px solid palette(mid); border-radius: 4px; background: palette(base); }
     QLineEdit:focus, QComboBox:focus, QSpinBox:focus { border-color: palette(highlight); }
-    QComboBox { padding-right: 24px; }
+    QComboBox { padding-right: 24px; color: palette(text); }
     QComboBox::drop-down { width: 22px; border: 0; }
+    QComboBox QAbstractItemView { selection-background-color: palette(highlight);
+        selection-color: palette(highlighted-text); }
     QPushButton, QToolButton { padding: 5px 10px; min-height: 22px;
         border: 1px solid palette(midlight); border-radius: 4px; background: palette(button); }
     QPushButton:hover, QToolButton:hover { border-color: palette(mid); }

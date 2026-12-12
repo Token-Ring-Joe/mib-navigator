@@ -1,7 +1,7 @@
 # MIB Navigator 1.0.0 release notes
 
-This document describes the 1.0.0 candidate. The latest public download is
-1.0.0-rc2. Platform package checks and desktop acceptance are tracked in the
+This document describes 1.0.0. The latest public download remains 1.0.0-rc2
+until the owner publishes the new release. Platform package checks and desktop acceptance are tracked in the
 [release validation record](release-readiness-validation.md).
 
 ## Changes since 1.0.0-rc2 (not yet in a published release)

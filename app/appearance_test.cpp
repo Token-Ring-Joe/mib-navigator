@@ -3,7 +3,9 @@
 #include "themedtextedit.h"
 #include "mibhighlighter.h"
 #include <QApplication>
+#include <QAbstractItemView>
 #include <QAction>
+#include <QComboBox>
 #include <QLabel>
 #include <QMainWindow>
 #include <QMenuBar>
@@ -62,6 +64,7 @@ int main(int argc,char **argv)
         auto *settings=window.menuBar()->addMenu("Settings");settings->setObjectName("settingsMenu");
         auto *central=new QWidget(&window);window.setCentralWidget(central);
         auto *layout=new QVBoxLayout(central);
+        auto *combo=new QComboBox(central); combo->addItems({"First", "Second"}); layout->addWidget(combo);
         auto *badge=new AppearanceColors::SemanticLabel("Environment: Error",AppearanceColors::SemanticLabel::EnvironmentBadge,central);badge->setObjectName("CurrentEnvironmentStatus");badge->setProperty("status","error");layout->addWidget(badge);
         auto *hint=new AppearanceColors::SemanticLabel("Select a credential",AppearanceColors::SemanticLabel::ConnectionWarning,central);hint->setObjectName("ConnectionHint");layout->addWidget(hint);
         auto *button=new QToolButton(central);button->setProperty("appearanceIcon","get");layout->addWidget(button);
@@ -88,6 +91,31 @@ int main(int argc,char **argv)
         for(auto mode:{Appearance::Mode::Light,Appearance::Mode::Dark,Appearance::Mode::Light}) {
             appearance.setMode(mode);app.processEvents();
             const bool dark=mode==Appearance::Mode::Dark;
+            check(contrast(combo->view()->palette().color(QPalette::HighlightedText),
+                           combo->view()->palette().color(QPalette::Highlight))>=4.5,
+                  "dropdown selected text has sufficient contrast");
+            combo->setCurrentIndex(1);
+            check(combo->currentText()=="Second", "dropdown retains the selected label");
+            combo->showPopup(); app.processEvents();
+            const auto *view = combo->view();
+            check(view->currentIndex().row() == 1, "open dropdown highlights the chosen item");
+            const QRect logicalRow = view->visualRect(combo->model()->index(1, 0));
+            const QPixmap popup = view->viewport()->grab();
+            const QImage popupImage = popup.toImage();
+            const qreal ratio = popup.devicePixelRatioF();
+            const QRect selectedRow(qRound(logicalRow.x() * ratio), qRound(logicalRow.y() * ratio),
+                                    qRound(logicalRow.width() * ratio), qRound(logicalRow.height() * ratio));
+            bool readableSelectedLabel = false;
+            if (selectedRow.isValid() && !popupImage.isNull()) {
+                const QColor background = popupImage.pixelColor(selectedRow.right() - 5, selectedRow.center().y());
+                for (int y = selectedRow.top() + 2; y < selectedRow.bottom() - 1 && !readableSelectedLabel; ++y)
+                    for (int x = selectedRow.left() + 5; x < qMin(selectedRow.left() + 120, selectedRow.right() - 8); ++x)
+                        if (contrast(popupImage.pixelColor(x, y), background) >= 3.0) {
+                            readableSelectedLabel = true; break;
+                        }
+            }
+            check(readableSelectedLabel, "open dropdown paints the selected label with visible contrast");
+            combo->hidePopup(); app.processEvents();
             check(inkAt(stream,0)==AppearanceColors::foreground(app.palette(),AppearanceColors::Error),
                   "pre-adapted output follows subsequent theme changes");
             stream->clear();

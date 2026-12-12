@@ -53,29 +53,179 @@ jobs:
         run: cmake --install build-ci --config Release --prefix "${{ github.workspace }}/stage"
       - name: Verify staging tree
         run: cmake -DSNMPB_PACKAGE_ROOT="${{ github.workspace }}/stage" -P cmake/VerifyReleaseTree.cmake
-      - name: Create release-candidate archive
-        run: cpack --config build-ci/CPackConfig.cmake -C Release -B build-ci/packages
-      - name: Verify extracted release-candidate archive
+      - name: Create portable archive
+        shell: bash
+        run: |
+          generator=TGZ
+          if [ "${{ runner.os }}" = Windows ]; then generator=ZIP; fi
+          cpack --config build-ci/CPackConfig.cmake -C Release -G "$generator" -B build-ci/packages
+      - name: Verify extracted portable archive
         run: cmake -DSNMPB_PACKAGE_DIR="${{ github.workspace }}/build-ci/packages" -DSNMPB_EXTRACT_DIR="${{ github.workspace }}/build-ci/extracted-package" -P cmake/VerifyReleaseArchive.cmake
       - name: Test extracted package startup and restart
         run: cmake -DSNMPB_EXTRACT_DIR="${{ github.workspace }}/build-ci/extracted-package" -DSNMPB_SOURCE_DIR="${{ github.workspace }}" -DSNMPB_SMOKE_DIR="${{ github.workspace }}/build-ci/packaged-smoke" -P cmake/RunSnmpbPackageSmoke.cmake
+      - name: Install NSIS
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install nsis --no-progress -y
+          if ($LASTEXITCODE -ne 0) { throw 'NSIS installation failed' }
+          Join-Path ${env:ProgramFiles(x86)} 'NSIS' | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Create Windows installer
+        if: runner.os == 'Windows'
+        run: cpack --config build-ci/CPackConfig.cmake -C Release -G NSIS -B build-ci/packages
+      - name: Test Windows installer and uninstaller
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = @(Get-ChildItem build-ci/packages/*.exe)
+          if ($installer.Count -ne 1) { throw 'Expected exactly one installer' }
+          $destination = Join-Path $env:RUNNER_TEMP 'mib-navigator-installer-test'
+          $userData = Join-Path $env:RUNNER_TEMP 'mib-navigator-user-data-test'
+          $env:USERPROFILE = $userData
+          $env:APPDATA = Join-Path $userData 'AppData/Roaming'
+          $collection = Join-Path $userData 'Documents/MIB Navigator/MIBs'
+          $settings = Join-Path $env:APPDATA 'snmpb.sourceforge.net'
+          New-Item -ItemType Directory -Force $collection, $settings | Out-Null
+          Set-Content -NoNewline -Path (Join-Path $collection 'sentinel.mib') -Value 'preserve'
+          Set-Content -NoNewline -Path (Join-Path $settings 'sentinel.txt') -Value 'settings'
+          $process = Start-Process -FilePath $installer[0].FullName -ArgumentList '/S', "/D=$destination" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Installer failed: $($process.ExitCode)" }
+          cmake "-DSNMPB_PACKAGE_ROOT=$destination" -P cmake/VerifyReleaseTree.cmake
+          if ($LASTEXITCODE -ne 0) { throw 'Installed tree verification failed' }
+          cmake "-DSNMPB_EXECUTABLE=$destination/bin/mib-navigator.exe" "-DSNMPB_QT_BIN_DIR=$destination/bin" "-DSNMPB_RUNTIME_DATA_DIR=$destination/bin" "-DSNMPB_PACKAGED_QT_ROOT=$destination" "-DSNMPB_SOURCE_DIR=${{ github.workspace }}" "-DSNMPB_SMOKE_DIR=$env:RUNNER_TEMP/mib-navigator-installer-smoke" -P cmake/RunSnmpbLaunchSmoke.cmake
+          if ($LASTEXITCODE -ne 0) { throw 'Installed application smoke failed' }
+          $process = Start-Process -FilePath $installer[0].FullName -ArgumentList '/S', "/D=$destination" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Reinstall failed: $($process.ExitCode)" }
+          $uninstaller = Join-Path $destination 'Uninstall.exe'
+          if (!(Test-Path $uninstaller)) { throw 'Uninstaller is missing' }
+          $process = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Uninstaller failed: $($process.ExitCode)" }
+          if (Test-Path (Join-Path $destination 'bin/mib-navigator.exe')) { throw 'Executable remains after removal' }
+          if ((Get-Content -Raw (Join-Path $collection 'sentinel.mib')) -ne 'preserve') { throw 'User data changed' }
+          if ((Get-Content -Raw (Join-Path $settings 'sentinel.txt')) -ne 'settings') { throw 'Settings changed' }
+      - name: Create macOS disk image
+        if: runner.os == 'macOS'
+        run: cpack --config build-ci/CPackConfig.cmake -C Release -G DragNDrop -B build-ci/packages
+      - name: Test macOS disk image and detached application
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          images=(build-ci/packages/*.dmg)
+          test "${#images[@]}" -eq 1
+          mount="$RUNNER_TEMP/mib-navigator-dmg"
+          mkdir -p "$mount"
+          hdiutil attach "${images[0]}" -readonly -nobrowse -mountpoint "$mount"
+          trap 'hdiutil detach "$mount"' EXIT
+          cmake "-DSNMPB_PACKAGE_ROOT=$mount" -P cmake/VerifyReleaseTree.cmake
+          ditto "$mount/MIB Navigator.app" "$RUNNER_TEMP/MIB Navigator.app"
+          test -f "$RUNNER_TEMP/MIB Navigator.app/Contents/Resources/help/index.html"
+          test -f "$RUNNER_TEMP/MIB Navigator.app/Contents/Resources/mibs/SNMPv2-MIB"
+          test -f "$RUNNER_TEMP/MIB Navigator.app/Contents/Resources/licenses/Qt/LGPL-3.0.txt"
+          cmake "-DSNMPB_EXECUTABLE=$RUNNER_TEMP/MIB Navigator.app/Contents/MacOS/MIB Navigator" \
+            "-DSNMPB_QT_BIN_DIR=$RUNNER_TEMP/MIB Navigator.app/Contents/MacOS" \
+            "-DSNMPB_RUNTIME_DATA_DIR=$RUNNER_TEMP/MIB Navigator.app/Contents/Resources" \
+            "-DSNMPB_PACKAGED_QT_ROOT=$RUNNER_TEMP" "-DSNMPB_SOURCE_DIR=${{ github.workspace }}" \
+            "-DSNMPB_SMOKE_DIR=$RUNNER_TEMP/mib-navigator-dmg-smoke" -P cmake/RunSnmpbLaunchSmoke.cmake
       - name: Read release label
         id: label
         shell: bash
         run: echo "label=$(cmake -P cmake/PrintReleaseLabel.cmake)" >> "$GITHUB_OUTPUT"
-      - name: Upload release-candidate artifact
+      - name: Upload platform artifacts
         uses: actions/upload-artifact@v4
         with:
           name: MIB-Navigator-${{ steps.label.outputs.label }}-${{ matrix.os }}
           path: build-ci/packages/MIB-Navigator-${{ steps.label.outputs.label }}-*
           if-no-files-found: error
 
-  # Publishes the archives from a tag push (for example v1.0.0-rc.2) as a GitHub
-  # Release. A tag containing "-rc", "-beta" or "-alpha" is marked pre-release.
-  # Only runs after every platform built and passed its tests.
+  linux-deb:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build dpkg-dev file libegl1 libegl-dev libgtk-3-0t64 libwayland-cursor0 libwayland-egl1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxkbcommon-x11-0
+      - name: Install Qt runtime and SDK
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: 6.10.3
+          arch: linux_gcc_64
+          cache: true
+      - name: Build and package with private Qt
+        run: |
+          cmake -S . -B build-deb -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DSNMPB_BUNDLE_LINUX_QT=ON
+          cmake --build build-deb --parallel 2
+          cpack --config build-deb/CPackConfig.cmake -G DEB -B build-deb/packages
+      - name: Verify package, upgrade and removal
+        run: |
+          set -eu
+          deb=$(find build-deb/packages -maxdepth 1 -name '*.deb' -print)
+          test -n "$deb"
+          python3 tools/verify_debian_package.py "$deb" "$GITHUB_WORKSPACE"
+          export HOME="$RUNNER_TEMP/mib-navigator-user-data-test"
+          mkdir -p "$HOME/Documents/MIB Navigator/MIBs" "$HOME/.config/snmpb.sourceforge.net"
+          printf preserve > "$HOME/Documents/MIB Navigator/MIBs/sentinel.mib"
+          printf settings > "$HOME/.config/snmpb.sourceforge.net/sentinel"
+          dpkg-deb -R "$deb" "$RUNNER_TEMP/mib-navigator-older-package"
+          sed -i 's/^Version: .*/Version: 0.0.1/' "$RUNNER_TEMP/mib-navigator-older-package/DEBIAN/control"
+          dpkg-deb --root-owner-group -b "$RUNNER_TEMP/mib-navigator-older-package" "$RUNNER_TEMP/mib-navigator-older.deb"
+          sudo apt-get install -y "$RUNNER_TEMP/mib-navigator-older.deb"
+          dpkg-query -W mib-navigator | grep -Fq '0.0.1'
+          sudo apt-get install -y "./$deb"
+          dpkg-query -W mib-navigator | grep -Fq "$(cmake -P cmake/PrintReleaseLabel.cmake)"
+          test -x /opt/mib-navigator/bin/mib-navigator
+          test -f /usr/share/applications/snmpb.desktop
+          test -f /opt/mib-navigator/share/snmpb/help/index.html
+          test -f /opt/mib-navigator/share/snmpb/mibs/SNMPv2-MIB
+          env -u LD_LIBRARY_PATH ldd /opt/mib-navigator/bin/mib-navigator > "$RUNNER_TEMP/mib-navigator-ldd.txt"
+          if grep -q 'not found' "$RUNNER_TEMP/mib-navigator-ldd.txt"; then exit 1; fi
+          if ! env -u LD_LIBRARY_PATH -u QT_PLUGIN_PATH -u QT_QPA_PLATFORM_PLUGIN_PATH QT_DEBUG_PLUGINS=1 \
+            cmake -DSNMPB_EXECUTABLE=/opt/mib-navigator/bin/mib-navigator -DSNMPB_QT_BIN_DIR=/usr/bin \
+            -DSNMPB_RUNTIME_DATA_DIR=/opt/mib-navigator/share/snmpb "-DSNMPB_SOURCE_DIR=$GITHUB_WORKSPACE" \
+            "-DSNMPB_SMOKE_DIR=$RUNNER_TEMP/mib-navigator-deb-smoke" -P cmake/RunSnmpbLaunchSmoke.cmake \
+            > "$RUNNER_TEMP/mib-navigator-deb-smoke.log" 2>&1; then
+            cat "$RUNNER_TEMP/mib-navigator-deb-smoke.log"
+            exit 1
+          fi
+          grep -F '"/opt/mib-navigator/plugins/platforms/libqoffscreen.so" loaded library' "$RUNNER_TEMP/mib-navigator-deb-smoke.log"
+          sudo apt-get install -y --reinstall "./$deb"
+          sudo dpkg --remove mib-navigator
+          test ! -e /opt/mib-navigator/bin/mib-navigator
+          test "$(cat "$HOME/Documents/MIB Navigator/MIBs/sentinel.mib")" = preserve
+          test "$(cat "$HOME/.config/snmpb.sourceforge.net/sentinel")" = settings
+      - name: Verify the same package on Ubuntu 26.10
+        run: |
+          set -eu
+          deb=$(find "$GITHUB_WORKSPACE/build-deb/packages" -maxdepth 1 -name '*.deb' -print)
+          docker run --rm -v "$deb:/tmp/mib-navigator.deb:ro" -v "$GITHUB_WORKSPACE:/source:ro" ubuntu:26.10 sh -ec '
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y cmake /tmp/mib-navigator.deb
+            if [ ! -s /etc/machine-id ]; then tr -d - </proc/sys/kernel/random/uuid > /etc/machine-id; fi
+            mkdir -p /var/lib/dbus
+            if [ ! -e /var/lib/dbus/machine-id ]; then cp /etc/machine-id /var/lib/dbus/machine-id; fi
+            ldd /opt/mib-navigator/bin/mib-navigator > /tmp/ldd.log
+            if grep "not found" /tmp/ldd.log || grep libQt6 /tmp/ldd.log | grep -v /opt/mib-navigator/; then cat /tmp/ldd.log; exit 1; fi
+            if ! QT_DEBUG_PLUGINS=1 cmake -DSNMPB_EXECUTABLE=/opt/mib-navigator/bin/mib-navigator -DSNMPB_QT_BIN_DIR=/usr/bin \
+              -DSNMPB_RUNTIME_DATA_DIR=/opt/mib-navigator/share/snmpb -DSNMPB_SOURCE_DIR=/source \
+              -DSNMPB_SMOKE_DIR=/tmp/mib-navigator-smoke -DSNMPB_TEST_TIMEOUT_SCALE=3 \
+              -P /source/cmake/RunSnmpbLaunchSmoke.cmake > /tmp/smoke.log 2>&1; then cat /tmp/smoke.log; exit 1; fi
+            grep "libqoffscreen.so.*loaded library" /tmp/smoke.log
+          '
+      - name: Read release label
+        id: label
+        run: echo "label=$(cmake -P cmake/PrintReleaseLabel.cmake)" >> "$GITHUB_OUTPUT"
+      - name: Upload Debian package
+        uses: actions/upload-artifact@v4
+        with:
+          name: MIB-Navigator-${{ steps.label.outputs.label }}-linux-deb
+          path: build-deb/packages/*.deb
+          if-no-files-found: error
+
+  # A matching tag publishes only after all native builds and the Debian job pass.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build-and-test
+    needs: [build-and-test, linux-deb]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -104,6 +254,7 @@ jobs:
         run: |
           flags=""
           case "$TAG" in *-rc*|*-beta*|*-alpha*) flags="--prerelease" ;; esac
+          (cd release-files && sha256sum MIB-Navigator-* > SHA256SUMS.txt)
           ls -l release-files
           gh release create "$TAG" release-files/* --repo "${{ github.repository }}" \
             --title "MIB Navigator $TAG" $flags \

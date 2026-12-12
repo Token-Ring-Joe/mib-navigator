@@ -55,6 +55,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Qt6 6.10 REQUIRED COMPONENTS Core Widgets Network Svg)
+option(SNMPB_BUNDLE_LINUX_QT "Bundle Qt for a Linux installer" OFF)
 # Optional: only the loopback SNMP test scenario needs Python.
 find_package(Python3 COMPONENTS Interpreter QUIET)
 
@@ -99,9 +100,14 @@ install(FILES NOTICE.md DESTINATION .)
 # linked and where its source is.
 install(FILES licenses/LGPL-3.0.txt licenses/GPL-3.0.txt
     DESTINATION "${SNMPB_LICENSE_INSTALL_DIR}/Qt")
+if(UNIX AND NOT APPLE AND SNMPB_BUNDLE_LINUX_QT)
+    install(FILES licenses/ICU-73.2-LICENSE.txt
+        DESTINATION "${SNMPB_LICENSE_INSTALL_DIR}/ICU")
+endif()
 install(FILES
     docs/portable-package-readme.txt
     docs/getting-started.md
+    docs/installing.md
     docs/release-candidate-validation.md
     docs/release-notes.md
     docs/security.md
@@ -122,6 +128,21 @@ install(FILES
 install(DIRECTORY docs/help/
     DESTINATION "${CMAKE_INSTALL_DATADIR}/snmpb/help"
 )
+if(APPLE)
+    # The app must retain offline help after it is dragged out of the disk image.
+    install(DIRECTORY docs/help/ DESTINATION "MIB Navigator.app/Contents/Resources/help")
+    install(FILES NOTICE.md DESTINATION "MIB Navigator.app/Contents/Resources")
+    install(FILES license.txt DESTINATION "MIB Navigator.app/Contents/Resources/licenses/SnmpB" RENAME COPYING)
+    install(FILES licenses/LGPL-3.0.txt licenses/GPL-3.0.txt
+        DESTINATION "MIB Navigator.app/Contents/Resources/licenses/Qt")
+    install(FILES libsmi/COPYING DESTINATION "MIB Navigator.app/Contents/Resources/licenses/libsmi")
+    install(FILES libtomcrypt/LICENSE DESTINATION "MIB Navigator.app/Contents/Resources/licenses/LibTomCrypt")
+    install(FILES snmp++/LICENSE DESTINATION "MIB Navigator.app/Contents/Resources/licenses/SNMP++")
+    foreach(icon_set open-iconic devicons feathericons ionicons)
+        install(FILES "app/icons/${icon_set}/LICENSE.txt"
+            DESTINATION "MIB Navigator.app/Contents/Resources/licenses/icons/${icon_set}")
+    endforeach()
+endif()
 
 # Qt binary SDKs provide machine-readable module license inventories. Stage
 # the inventories for runtime modules when the SDK supplies them, without
@@ -135,25 +156,35 @@ file(GLOB SNMPB_QT_LICENSE_INVENTORIES
     "${SNMPB_QT_PREFIX}/sbom/qtbase-*.spdx.json"
     "${SNMPB_QT_PREFIX}/sbom/qtsvg-*.spdx"
     "${SNMPB_QT_PREFIX}/sbom/qtsvg-*.spdx.json"
+    "${SNMPB_QT_PREFIX}/sbom/qtwayland-*.spdx"
+    "${SNMPB_QT_PREFIX}/sbom/qtwayland-*.spdx.json"
 )
 if(SNMPB_QT_LICENSE_INVENTORIES)
     install(FILES ${SNMPB_QT_LICENSE_INVENTORIES}
         DESTINATION "${SNMPB_LICENSE_INSTALL_DIR}/Qt"
     )
+    if(APPLE)
+        install(FILES ${SNMPB_QT_LICENSE_INVENTORIES}
+            DESTINATION "MIB Navigator.app/Contents/Resources/licenses/Qt")
+    endif()
 else()
     message(STATUS "No Qt licence inventories (SPDX) found under ${SNMPB_QT_PREFIX}/sbom")
 endif()
 
 if(WIN32)
-    set(CPACK_GENERATOR ZIP)
+    set(CPACK_GENERATOR ZIP NSIS)
     set(CPACK_PACKAGE_FILE_NAME
         "MIB-Navigator-${SNMPB_RELEASE_LABEL}-windows-x64")
 elseif(APPLE)
-    set(CPACK_GENERATOR TGZ)
+    set(CPACK_GENERATOR TGZ DragNDrop)
     set(CPACK_PACKAGE_FILE_NAME
         "MIB-Navigator-${SNMPB_RELEASE_LABEL}-macos-${CMAKE_SYSTEM_PROCESSOR}")
 else()
-    set(CPACK_GENERATOR TGZ)
+    if(SNMPB_BUNDLE_LINUX_QT)
+        set(CPACK_GENERATOR DEB)
+    else()
+        set(CPACK_GENERATOR TGZ)
+    endif()
     set(CPACK_PACKAGE_FILE_NAME
         "MIB-Navigator-${SNMPB_RELEASE_LABEL}-linux-${CMAKE_SYSTEM_PROCESSOR}")
 endif()
@@ -162,6 +193,17 @@ set(CPACK_PACKAGE_VENDOR "MIB Navigator contributors")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY
     "Cross-platform graphical SNMP and MIB browser")
 set(CPACK_PACKAGE_VERSION "${SNMPB_RELEASE_LABEL}")
+set(CPACK_PACKAGE_INSTALL_DIRECTORY "MIB Navigator")
+set(CPACK_PACKAGE_EXECUTABLES "mib-navigator;MIB Navigator")
+set(CPACK_NSIS_EXECUTABLES_DIRECTORY "bin")
+set(CPACK_NSIS_DISPLAY_NAME "MIB Navigator")
+set(CPACK_NSIS_MODIFY_PATH OFF)
+set(CPACK_DMG_VOLUME_NAME "MIB Navigator ${SNMPB_RELEASE_LABEL}")
+set(CPACK_DEBIAN_PACKAGE_NAME "mib-navigator")
+set(CPACK_DEBIAN_PACKAGE_MAINTAINER "MIB Navigator contributors")
+set(CPACK_DEBIAN_PACKAGE_SECTION "net")
+set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+set(CPACK_PROJECT_CONFIG_FILE "${PROJECT_SOURCE_DIR}/cmake/InstallerPackageConfig.cmake")
 set(CPACK_RESOURCE_FILE_LICENSE "${PROJECT_SOURCE_DIR}/license.txt")
 set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY ON)
 include(CPack)

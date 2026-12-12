@@ -1,9 +1,8 @@
-[Desktop Entry] 
-Exec=mib-navigator %f
+[Desktop Entry]
+Exec=mib-navigator
 TryExec=mib-navigator
 Name=MIB Navigator
 GenericName=SNMP MIB Browser
 Icon=snmpb
-Categories=Qt;Network;Utility;
+Categories=Qt;Network;
 Type=Application
-MimeType=text/x-mib;text/x-pib;text/x-smi

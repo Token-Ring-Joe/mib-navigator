@@ -86,7 +86,9 @@ int main(int argc, char **argv)
     smiInit("mib-environment-test");
     smiSetPath(paths.join(QDir::listSeparator()).toLocal8Bit().constData());
     smiSetFlags((smiGetFlags() | SMI_FLAG_ERRORS) & ~SMI_FLAG_NODESCR);
-    for (const char *identity : {"SNMPv2-MIB", "IF-MIB", "BRIDGE-MIB", "RMON2-MIB", "MAU-MIB"})
+    for (const char *identity : {"SNMPv2-MIB", "IF-MIB", "IP-MIB", "TCP-MIB", "UDP-MIB",
+                                 "ENTITY-MIB", "HOST-RESOURCES-MIB", "BRIDGE-MIB", "Q-BRIDGE-MIB",
+                                 "INET-ADDRESS-MIB", "RMON2-MIB", "MAU-MIB"})
         ok &= check(smiLoadModule(identity) != nullptr, identity);
     if (largeMode) {
         for (const QString &directory : paths) {
@@ -155,6 +157,10 @@ int main(int argc, char **argv)
                 !ifType->namedValues.isEmpty(), "enumeration values retained");
     const auto *ifTable = environment->nodeByQualifiedName("IF-MIB::ifTable");
     const auto *ifEntry = environment->nodeByQualifiedName("IF-MIB::ifEntry");
+    ok &= check(ifTable && environment->nodeByOid(ifTable->oid) == ifTable,
+                "numeric ifTable resolves to table declaration");
+    ok &= check(ifEntry && environment->nodeByOid(ifEntry->oid) == ifEntry,
+                "numeric ifEntry resolves to row declaration");
     ok &= check(ifTable && ifEntry && ifTable->rowOid == ifEntry->oid &&
                 ifEntry->tableOid == ifTable->oid && !ifEntry->columnOids.isEmpty() &&
                 !ifEntry->indexObjects.isEmpty(), "table row columns and ordered indexes");
