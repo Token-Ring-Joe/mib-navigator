@@ -7,93 +7,29 @@ MIB Navigator keeps what made [SnmpB](https://sourceforge.net/projects/snmpb/)
 useful, namely its tolerance of real-world and imperfect vendor MIBs, and adds a
 modern interface around it.
 
-> **Status:** The 1.0.0 candidate is in release validation. The latest public
-> download is 1.0.0-rc.2. The features below describe this source tree. See the
-> [release notes](docs/release-notes.md) for changes since RC2.
+## Download and install
 
-## Download
+**MIB Navigator 1.0.0 is available** on the [Releases page](https://github.com/Token-Ring-Joe/mib-navigator/releases/tag/v1.0.0). No GitHub login is needed.
 
-Release-candidate builds for Windows, macOS and Linux are on the
-[Releases page](https://github.com/Token-Ring-Joe/mib-navigator/releases). No
-GitHub login is needed to download them.
+| Platform | Download | Installation |
+|---|---|---|
+| Windows x64 | [Installer (.exe)](https://github.com/Token-Ring-Joe/mib-navigator/releases/download/v1.0.0/MIB-Navigator-1.0.0-windows-x64.exe) | Run the installer and follow the prompts. |
+| Ubuntu 24.04 LTS and newer, x86-64 | [Debian package (.deb)](https://github.com/Token-Ring-Joe/mib-navigator/releases/download/v1.0.0/MIB-Navigator-1.0.0-linux-x86_64.deb) | Open the package with your software installer, or run `sudo apt install ./MIB-Navigator-1.0.0-linux-x86_64.deb`. |
+| macOS Apple Silicon | [Disk image (.dmg)](https://github.com/Token-Ring-Joe/mib-navigator/releases/download/v1.0.0/MIB-Navigator-1.0.0-macos-arm64.dmg) | Open the image and drag MIB Navigator to Applications. |
 
-Bug reports and questions go in
-[Issues](https://github.com/Token-Ring-Joe/mib-navigator/issues).
+The Windows installer is unsigned and may trigger SmartScreen. The macOS app is
+unsigned and not notarized, so Gatekeeper may require approval in Privacy &
+Security. The macOS release is for Apple Silicon; an Intel Mac build is not
+currently provided. The Ubuntu package includes a private Qt runtime and does
+not replace your system Qt.
 
-## Installation
+The application normally stores its MIB collection under
+`Documents/MIB Navigator/MIBs`. Installing or removing the application does
+not remove your MIB collection, profiles, credentials or settings. See
+[getting started](https://github.com/Token-Ring-Joe/mib-navigator/blob/v1.0.0/docs/getting-started.md).
+In the application, press **F1** for offline help.
 
-Download the archive for your platform from the
-[Releases page](https://github.com/Token-Ring-Joe/mib-navigator/releases), unpack
-it anywhere, and run the program. There is no installer and nothing is written
-outside the folder you unpack, apart from your settings, application data and
-the chosen MIB collection.
-
-| Platform | Archive |
-|---|---|
-| Windows (x64) | `MIB-Navigator-<version>-windows-x64.zip` |
-| macOS (Apple Silicon, arm64) | `MIB-Navigator-<version>-macos-arm64.tar.gz` |
-| Linux (x86_64) | `MIB-Navigator-<version>-linux-x86_64.tar.gz` |
-
-The builds are unsigned, so Windows and macOS warn on first launch. This is
-expected.
-
-### Windows
-
-1. Unzip the archive (right-click, **Extract All**).
-2. Open the extracted folder, then `bin`, and run `mib-navigator.exe`.
-3. If SmartScreen says "Windows protected your PC", choose **More info**, then
-   **Run anyway**.
-
-Qt and the other libraries are included.
-
-New development packages also include the Visual C++ runtime. The published RC2
-archive predates that packaging fix. If it reports a missing `MSVCP140` or
-`VCRUNTIME140` DLL, install Microsoft's x64 Visual C++ Redistributable from
-[Microsoft's download page](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
-
-### macOS
-
-Apple Silicon (M1 or newer) only. Intel Macs are not supported by this build.
-
-1. Unpack the archive by double-clicking it, or in Terminal:
-   `tar xzf MIB-Navigator-<version>-macos-arm64.tar.gz`
-2. Drag `MIB Navigator.app` to **Applications** (optional).
-3. Right-click the app, choose **Open**, then **Open** again in the warning
-   dialog. After that it starts normally.
-
-If macOS says the app is damaged, it has been quarantined by the download. Clear
-that flag and try again:
-
-```bash
-xattr -dr com.apple.quarantine "MIB Navigator.app"
-```
-
-Qt is included.
-
-### Linux
-
-```bash
-tar xzf MIB-Navigator-<version>-linux-x86_64.tar.gz
-cd MIB-Navigator-<version>-linux-x86_64/bin
-./mib-navigator
-```
-
-Unlike the other platforms, the Linux archive does **not** include Qt. It needs
-Qt 6.10 or newer (Core, Widgets, Network, Svg) and the usual desktop libraries
-installed on your system. Check what is missing with:
-
-```bash
-ldd ./mib-navigator | grep "not found"
-```
-
-If your distribution's Qt 6 packages are older than 6.10, install a newer Qt from
-the [Qt online installer](https://www.qt.io/download-qt-installer) and point the
-program at it, for example
-`LD_LIBRARY_PATH=$HOME/Qt/6.10.0/gcc_64/lib ./mib-navigator`, or
-[build from source](#building).
-
-After the first start, add your MIBs and pick a profile as described in
-[Getting started](docs/getting-started.md).
+Report bugs or ask questions in [Issues](https://github.com/Token-Ring-Joe/mib-navigator/issues).
 
 ## What it does
 
@@ -162,10 +98,14 @@ folder.
 
 ## Building
 
-Requirements: CMake 3.22 or newer, a C++17 compiler, Ninja (recommended) and
-Qt 6.10 or newer (Core, Widgets, Network, Svg).
+The repository default branch contains older development source. To build the
+published 1.0 release, check out the `v1.0.0` tag. Requirements are CMake 3.22
+or newer, a C++17 compiler, Ninja (recommended) and Qt 6.10 or newer (Core,
+Widgets, Network, Svg).
 
 ```bash
+git clone --branch v1.0.0 https://github.com/Token-Ring-Joe/mib-navigator.git
+cd mib-navigator
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ctest --test-dir build --output-on-failure
@@ -173,24 +113,24 @@ cmake --install build --prefix /path/to/install
 ```
 
 The patched libsmi, SNMP++ and crypto code are bundled as independent CMake
-targets. See [build and release validation](docs/release-candidate-validation.md)
+targets. See [build and release validation](https://github.com/Token-Ring-Joe/mib-navigator/blob/v1.0.0/docs/release-candidate-validation.md)
 for the full workflow.
 
 ## Documentation
 
-- [Getting started](docs/getting-started.md) walks through adding MIBs and
+- [Getting started](https://github.com/Token-Ring-Joe/mib-navigator/blob/v1.0.0/docs/getting-started.md) walks through adding MIBs and
   querying a device. In an installed 1.0.0 build, press F1 for the
-  [offline help](docs/help/index.html).
-- [Redesign plan](docs/redesign-plan.md): product direction and build order
+  [offline help](https://github.com/Token-Ring-Joe/mib-navigator/blob/v1.0.0/docs/help/index.html).
+- [Redesign plan](https://github.com/Token-Ring-Joe/mib-navigator/blob/v1.0.0/docs/redesign-plan.md): product direction and build order
   (authoritative)
-- [Release notes](docs/release-notes.md)
-- [Outstanding tasks](docs/outstanding-tasks.md)
-- [Query Macros design](docs/query-macros-v1-design.md) and
-  [completed v1 milestones](docs/query-macros-milestone-4.md)
-- [Current release-readiness validation](docs/release-readiness-validation.md)
-- [MIB architecture](docs/mib-architecture.md) and
-  [SnmpB MIB compatibility audit](docs/snmpb-mib-compatibility-audit.md)
-- [Third-party dependencies](docs/third-party-dependencies.md)
+- [Release notes and downloads](https://github.com/Token-Ring-Joe/mib-navigator/releases/tag/v1.0.0)
+- [Outstanding tasks](https://github.com/Token-Ring-Joe/mib-navigator/blob/v1.0.0/docs/outstanding-tasks.md)
+- [Query Macros design](https://github.com/Token-Ring-Joe/mib-navigator/blob/v1.0.0/docs/query-macros-v1-design.md) and
+  [completed v1 milestones](https://github.com/Token-Ring-Joe/mib-navigator/blob/v1.0.0/docs/query-macros-milestone-4.md)
+- [Current release-readiness validation](https://github.com/Token-Ring-Joe/mib-navigator/blob/v1.0.0/docs/release-readiness-validation.md)
+- [MIB architecture](https://github.com/Token-Ring-Joe/mib-navigator/blob/v1.0.0/docs/mib-architecture.md) and
+  [SnmpB MIB compatibility audit](https://github.com/Token-Ring-Joe/mib-navigator/blob/v1.0.0/docs/snmpb-mib-compatibility-audit.md)
+- [Third-party dependencies](https://github.com/Token-Ring-Joe/mib-navigator/blob/v1.0.0/docs/third-party-dependencies.md)
 
 Graphs, Discovery and saved-device management from SnmpB are retired.
 
@@ -201,7 +141,7 @@ MIB Navigator is a substantially modified continuation of the GPL-licensed
 with later maintenance by Max ulidtko. It is **not** an official SnmpB release,
 and no endorsement by the original authors is implied.
 
-Distributed under GPL-2.0-or-later; see [license.txt](license.txt) and
-[NOTICE.md](NOTICE.md). Bundled third-party components keep their own licenses.
+Distributed under GPL-2.0-or-later; see [license.txt](https://github.com/Token-Ring-Joe/mib-navigator/blob/v1.0.0/license.txt) and
+[NOTICE.md](https://github.com/Token-Ring-Joe/mib-navigator/blob/v1.0.0/NOTICE.md). Bundled third-party components keep their own licenses.
 
 Project source: <https://github.com/Token-Ring-Joe/mib-navigator>
