@@ -11,6 +11,10 @@ if(NOT DEFINED SNMPB_EXECUTABLE OR
     message(FATAL_ERROR "SNMPB launch smoke test arguments are incomplete")
 endif()
 
+# QSettings INI values interpret backslashes as escapes.  Normalize paths passed
+# directly by Windows installer validation before writing the isolated settings.
+file(TO_CMAKE_PATH "${SNMPB_SMOKE_DIR}" SNMPB_SMOKE_DIR)
+
 snmpb_smoke_environment(smoke_environment smoke_path)
 
 file(REMOVE_RECURSE "${SNMPB_SMOKE_DIR}")
