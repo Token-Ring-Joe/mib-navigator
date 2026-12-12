@@ -115,7 +115,7 @@ jobs:
           test "${#images[@]}" -eq 1
           mount="$RUNNER_TEMP/mib-navigator-dmg"
           mkdir -p "$mount"
-          hdiutil attach "${images[0]}" -readonly -nobrowse -mountpoint "$mount"
+          printf 'Y\n' | hdiutil attach "${images[0]}" -readonly -nobrowse -mountpoint "$mount"
           trap 'hdiutil detach "$mount"' EXIT
           cmake "-DSNMPB_PACKAGE_ROOT=$mount" -P cmake/VerifyReleaseTree.cmake
           ditto "$mount/MIB Navigator.app" "$RUNNER_TEMP/MIB Navigator.app"
