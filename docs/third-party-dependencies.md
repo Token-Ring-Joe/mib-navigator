@@ -21,6 +21,9 @@ application, under `Contents/Resources/licenses`. libsmi, SNMP++ and LibTomCrypt
 linked statically and their source is in this repository. The Devicons and Feather licence
 texts are installed too, although no icon from those sets is currently built in.
 
+The action icons in `app/icons/actions` were created for MIB Navigator during its 2026
+redesign and are covered by the project's own licence. No third-party source is recorded.
+
 ## Qt and platform files
 
 | Package | Qt | Qt parts included | Other files included |
