@@ -49,7 +49,8 @@ def main():
                     application / "share/snmpb/help/index.html",
                     application / "share/doc/mib-navigator/installing.md",
                     application / "share/snmpb/licenses/Qt/LGPL-3.0.txt",
-                    application / "share/snmpb/licenses/ICU/ICU-73.2-LICENSE.txt"]
+                    application / "share/snmpb/licenses/ICU/ICU-73.2-LICENSE.txt",
+                    application / "share/snmpb/licenses/icons/deemakdakshina/COPYING"]
         for path in required:
             if not path.is_file():
                 raise SystemExit(f"Package is missing {path.relative_to(root)}")
@@ -58,6 +59,13 @@ def main():
             for module in ("qtbase", "qtsvg"):
                 if not list(qt_notices.glob(f"{module}-*.spdx")):
                     raise SystemExit(f"Bundled Qt has no {module} license inventory")
+        # The notices belong to one exact Qt version: the one actually bundled.
+        qt_core = [p for p in (application / "lib").glob("libQt6Core.so.*.*") if not p.is_symlink()]
+        if len(qt_core) != 1:
+            raise SystemExit("Expected exactly one bundled Qt Core library")
+        qt_version = qt_core[0].name.removeprefix("libQt6Core.so.")
+        if not (application / f"share/snmpb/licenses/Qt/Qt-{qt_version}-third-party-notices.txt").is_file():
+            raise SystemExit(f"Package has no third-party notices for Qt {qt_version}")
         top_level = {p.name for p in (root / "payload").iterdir()}
         if top_level != {"usr", "opt"} or list(usr.glob("*.md")) or list(usr.glob("*.txt")):
             raise SystemExit("Unexpected file at the package or /usr root")
