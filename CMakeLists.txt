@@ -94,13 +94,16 @@ install(FILES app/icons/feathericons/LICENSE.txt
     DESTINATION "${SNMPB_LICENSE_INSTALL_DIR}/icons/feathericons")
 install(FILES app/icons/ionicons/LICENSE.txt
     DESTINATION "${SNMPB_LICENSE_INSTALL_DIR}/icons/ionicons")
+install(FILES app/icons/deemakdakshina/COPYING
+    DESTINATION "${SNMPB_LICENSE_INSTALL_DIR}/icons/deemakdakshina")
 install(FILES NOTICE.md DESTINATION .)
 # Qt is distributed under the LGPL-3.0 (with the GPL-3.0 it builds on). The texts ship with
 # every archive so the licence terms travel with the binaries; NOTICE.md explains how Qt is
 # linked and where its source is.
 install(FILES licenses/LGPL-3.0.txt licenses/GPL-3.0.txt
     DESTINATION "${SNMPB_LICENSE_INSTALL_DIR}/Qt")
-if(UNIX AND NOT APPLE AND SNMPB_BUNDLE_LINUX_QT)
+# Windows packages carry ICU's forwarding DLL; the Linux installer carries ICU itself.
+if(WIN32 OR (UNIX AND NOT APPLE AND SNMPB_BUNDLE_LINUX_QT))
     install(FILES licenses/ICU-73.2-LICENSE.txt
         DESTINATION "${SNMPB_LICENSE_INSTALL_DIR}/ICU")
 endif()
@@ -142,6 +145,8 @@ if(APPLE)
         install(FILES "app/icons/${icon_set}/LICENSE.txt"
             DESTINATION "MIB Navigator.app/Contents/Resources/licenses/icons/${icon_set}")
     endforeach()
+    install(FILES app/icons/deemakdakshina/COPYING
+        DESTINATION "MIB Navigator.app/Contents/Resources/licenses/icons/deemakdakshina")
 endif()
 
 # Qt binary SDKs provide machine-readable module license inventories. Stage
@@ -169,6 +174,21 @@ if(SNMPB_QT_LICENSE_INVENTORIES)
     endif()
 else()
     message(STATUS "No Qt licence inventories (SPDX) found under ${SNMPB_QT_PREFIX}/sbom")
+endif()
+
+# The inventories name Qt's third-party components but omit some licence texts. The notices
+# file supplies them and belongs to one exact Qt version, so a different Qt never ships it;
+# cmake/VerifyReleaseTree.cmake then rejects a package that bundles Qt without its notices.
+set(SNMPB_QT_NOTICES "licenses/Qt-${Qt6_VERSION}-third-party-notices.txt")
+if(EXISTS "${PROJECT_SOURCE_DIR}/${SNMPB_QT_NOTICES}")
+    install(FILES "${SNMPB_QT_NOTICES}" DESTINATION "${SNMPB_LICENSE_INSTALL_DIR}/Qt")
+    if(APPLE)
+        install(FILES "${SNMPB_QT_NOTICES}"
+            DESTINATION "MIB Navigator.app/Contents/Resources/licenses/Qt")
+    endif()
+elseif(WIN32 OR APPLE OR SNMPB_BUNDLE_LINUX_QT)
+    message(WARNING "${SNMPB_QT_NOTICES} is missing. Packages that bundle Qt ${Qt6_VERSION} "
+        "need it before release; run tools/generate_qt_notices.py.")
 endif()
 
 if(WIN32)

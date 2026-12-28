@@ -25,6 +25,10 @@ endforeach()
 file(MAKE_DIRECTORY "${SNMPB_FIXTURE_DIR}/share/snmpb/licenses/Qt")
 file(WRITE "${SNMPB_FIXTURE_DIR}/share/snmpb/licenses/Qt/qtbase-fixture.spdx" "inert fixture")
 file(WRITE "${SNMPB_FIXTURE_DIR}/share/snmpb/licenses/Qt/qtsvg-fixture.spdx" "inert fixture")
+set(qt_notices "share/snmpb/licenses/Qt/Qt-fixture-third-party-notices.txt")
+file(WRITE "${SNMPB_FIXTURE_DIR}/${qt_notices}" "inert fixture")
+file(MAKE_DIRECTORY "${SNMPB_FIXTURE_DIR}/MIB Navigator.app/Contents/Resources/licenses/Qt")
+file(WRITE "${SNMPB_FIXTURE_DIR}/MIB Navigator.app/Contents/Resources/licenses/Qt/Qt-fixture-third-party-notices.txt" "inert fixture")
 function(check_policy expected)
     execute_process(COMMAND "${CMAKE_COMMAND}" "-DSNMPB_PACKAGE_ROOT=${SNMPB_FIXTURE_DIR}"
         -P "${verifier}" RESULT_VARIABLE result OUTPUT_VARIABLE out ERROR_VARIABLE err)
@@ -61,6 +65,24 @@ foreach(name IN ITEMS msvcp140.dll msvcp140_1.dll msvcp140_2.dll vcruntime140.dl
     file(WRITE "${SNMPB_FIXTURE_DIR}/bin/${name}" "inert fixture")
 endforeach()
 
+# The icon attribution and the unneeded Mesa DLL are checked on every host.
+set(attribution "${SNMPB_FIXTURE_DIR}/share/snmpb/licenses/icons/deemakdakshina/COPYING")
+file(REMOVE "${attribution}")
+execute_process(COMMAND "${CMAKE_COMMAND}" "-DSNMPB_PACKAGE_ROOT=${SNMPB_FIXTURE_DIR}"
+    -P "${verifier}" RESULT_VARIABLE icon_result OUTPUT_VARIABLE icon_out ERROR_VARIABLE icon_err)
+if(icon_result EQUAL 0 OR NOT "${icon_err}" MATCHES "Required release file is missing")
+    message(FATAL_ERROR "A tree without the icon attribution was accepted: ${icon_out}${icon_err}")
+endif()
+file(WRITE "${attribution}" "inert fixture")
+file(WRITE "${SNMPB_FIXTURE_DIR}/bin/opengl32sw.dll" "inert fixture")
+execute_process(COMMAND "${CMAKE_COMMAND}" "-DSNMPB_PACKAGE_ROOT=${SNMPB_FIXTURE_DIR}"
+    -P "${verifier}" RESULT_VARIABLE mesa_result OUTPUT_VARIABLE mesa_out ERROR_VARIABLE mesa_err)
+if(mesa_result EQUAL 0 OR NOT "${mesa_err}" MATCHES "Unneeded Mesa OpenGL runtime")
+    message(FATAL_ERROR "A tree with Mesa's OpenGL DLL was accepted: ${mesa_out}${mesa_err}")
+endif()
+file(REMOVE "${SNMPB_FIXTURE_DIR}/bin/opengl32sw.dll")
+check_policy(clean)
+
 # A guide can link to another packaged file, an anchor, or an external URL.
 # Missing local targets must fail even when they are not in required_files.
 file(MAKE_DIRECTORY "${SNMPB_FIXTURE_DIR}/notes")
@@ -83,6 +105,14 @@ execute_process(COMMAND "${CMAKE_COMMAND}" "-DSNMPB_PACKAGE_ROOT=${SNMPB_FIXTURE
 if(NOT with_result EQUAL 0)
     message(FATAL_ERROR "A tree with Qt inventories was rejected: ${with_out}${with_err}")
 endif()
+# Notices for another Qt version do not count.
+file(RENAME "${SNMPB_FIXTURE_DIR}/${qt_notices}" "${SNMPB_FIXTURE_DIR}/share/snmpb/licenses/Qt/Qt-other-third-party-notices.txt")
+execute_process(COMMAND "${CMAKE_COMMAND}" "-DSNMPB_PACKAGE_ROOT=${SNMPB_FIXTURE_DIR}" -DSNMPB_REQUIRE_QT_INVENTORIES=ON
+    -P "${verifier}" RESULT_VARIABLE notices_result OUTPUT_VARIABLE notices_out ERROR_VARIABLE notices_err)
+if(notices_result EQUAL 0 OR NOT "${notices_err}" MATCHES "Qt-fixture-third-party-notices")
+    message(FATAL_ERROR "A tree without matching Qt notices was accepted: ${notices_out}${notices_err}")
+endif()
+file(RENAME "${SNMPB_FIXTURE_DIR}/share/snmpb/licenses/Qt/Qt-other-third-party-notices.txt" "${SNMPB_FIXTURE_DIR}/${qt_notices}")
 file(REMOVE "${SNMPB_FIXTURE_DIR}/share/snmpb/licenses/Qt/qtsvg-fixture.spdx")
 execute_process(COMMAND "${CMAKE_COMMAND}" "-DSNMPB_PACKAGE_ROOT=${SNMPB_FIXTURE_DIR}" -DSNMPB_REQUIRE_QT_INVENTORIES=ON
     -P "${verifier}" RESULT_VARIABLE svg_result OUTPUT_VARIABLE svg_out ERROR_VARIABLE svg_err)

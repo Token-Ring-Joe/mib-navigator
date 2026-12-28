@@ -17,6 +17,7 @@ set(required_files
     "share/snmpb/licenses/icons/devicons/LICENSE.txt"
     "share/snmpb/licenses/icons/feathericons/LICENSE.txt"
     "share/snmpb/licenses/icons/ionicons/LICENSE.txt"
+    "share/snmpb/licenses/icons/deemakdakshina/COPYING"
     "portable-package-readme.txt"
     "release-candidate-validation.md"
     "release-notes.md"
@@ -55,6 +56,7 @@ if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Windows")
         "bin/Qt6Gui.dll"
         "bin/Qt6Widgets.dll"
         "bin/Qt6Svg.dll"
+        "share/snmpb/licenses/ICU/ICU-73.2-LICENSE.txt"
     )
     set(mib_root "bin")
 elseif(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
@@ -66,6 +68,9 @@ elseif(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
         "MIB Navigator.app/Contents/PlugIns/platforms/libqcocoa.dylib"
         "MIB Navigator.app/Contents/PlugIns/platforms/libqoffscreen.dylib"
         "MIB Navigator.app/Contents/Resources/qt.conf"
+        "MIB Navigator.app/Contents/Resources/NOTICE.md"
+        "MIB Navigator.app/Contents/Resources/licenses/Qt/LGPL-3.0.txt"
+        "MIB Navigator.app/Contents/Resources/licenses/icons/deemakdakshina/COPYING"
     )
     set(mib_root "MIB Navigator.app/Contents/Resources")
 else()
@@ -97,6 +102,21 @@ if(SNMPB_REQUIRE_QT_INVENTORIES OR CMAKE_HOST_SYSTEM_NAME STREQUAL "Windows" OR 
         if(NOT qt_inventories)
             message(FATAL_ERROR "A Qt-bundling release must include the Qt licence inventories for ${qt_module} (share/snmpb/licenses/Qt/${qt_module}-*.spdx)")
         endif()
+    endforeach()
+    # The third-party notices must be for the same Qt version as the inventories. The
+    # macOS application is also distributed on its own, so it carries its own copy.
+    set(qt_licence_dirs "share/snmpb/licenses/Qt")
+    if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
+        list(APPEND qt_licence_dirs "MIB Navigator.app/Contents/Resources/licenses/Qt")
+    endif()
+    file(GLOB qt_inventories RELATIVE "${root}/share/snmpb/licenses/Qt"
+        "${root}/share/snmpb/licenses/Qt/qtbase-*.spdx")
+    foreach(inventory IN LISTS qt_inventories)
+        string(REGEX REPLACE "^qtbase-(.*)\\.spdx$" "\\1" qt_version "${inventory}")
+        string(REGEX REPLACE "\\.source$" "" qt_version "${qt_version}")
+        foreach(directory IN LISTS qt_licence_dirs)
+            list(APPEND required_files "${directory}/Qt-${qt_version}-third-party-notices.txt")
+        endforeach()
     endforeach()
 endif()
 
@@ -152,6 +172,9 @@ foreach(relative_path IN LISTS packaged_entries)
     endif()
     if(relative_path MATCHES "(^|/)Qt6[^/]*d\\.dll$")
         message(FATAL_ERROR "Debug Qt runtime was packaged: ${relative_path}")
+    endif()
+    if(relative_path MATCHES "(^|/)[Oo][Pp][Ee][Nn][Gg][Ll]32[Ss][Ww]\\.dll$")
+        message(FATAL_ERROR "Unneeded Mesa OpenGL runtime was packaged: ${relative_path}")
     endif()
     if(relative_path MATCHES "(^|/)(lib)?qwt[^/]*\\.(dll|dylib|so)(\\.[0-9]+)*$")
         message(FATAL_ERROR "Unexpected dynamically linked Qwt runtime: ${relative_path}")

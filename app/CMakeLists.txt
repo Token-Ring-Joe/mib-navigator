@@ -373,6 +373,11 @@ if(WIN32 OR APPLE OR (UNIX AND SNMPB_BUNDLE_LINUX_QT))
         # CMake installs the selected toolchain's runtime above the app target.
         list(APPEND SNMPB_QT_DEPLOY_OPTIONS NO_COMPILER_RUNTIME)
     endif()
+    if(WIN32)
+        # The application draws with Qt Widgets and never uses OpenGL, so it does not need
+        # Mesa's software OpenGL fallback (opengl32sw.dll) or the notices that go with it.
+        list(APPEND SNMPB_QT_DEPLOY_OPTIONS DEPLOY_TOOL_OPTIONS --no-opengl-sw)
+    endif()
     if(APPLE AND TARGET Qt6::QOffscreenIntegrationPlugin)
         list(APPEND SNMPB_QT_DEPLOY_OPTIONS DEPLOY_TOOL_OPTIONS
             "-executable=MIB Navigator.app/Contents/PlugIns/platforms/$<TARGET_FILE_NAME:Qt6::QOffscreenIntegrationPlugin>")
