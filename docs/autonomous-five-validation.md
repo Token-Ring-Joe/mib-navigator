@@ -110,12 +110,12 @@ strong parser cancellation and other unselected backlog items remain deferred.
 
 ## Artifacts and owner UX review
 
-- Debug build: `/home/synoptics/src/snmpb-next/build-linux-debug`
-- ASAN build: `/home/synoptics/src/snmpb-next/build-linux-asan`
-- Release build: `/home/synoptics/src/snmpb-next/build-linux-release`
-- Validated persistent install: `/home/synoptics/mib-navigator-validation/autonomous-five-2026-11-07`
-- Validated executable: `/home/synoptics/mib-navigator-validation/autonomous-five-2026-11-07/bin/mib-navigator`
-- Final evidence: `/home/synoptics/mib-navigator-validation/autonomous-five-2026-11-07-evidence/resumed`
+- Debug build: `~/src/snmpb-next/build-linux-debug`
+- ASAN build: `~/src/snmpb-next/build-linux-asan`
+- Release build: `~/src/snmpb-next/build-linux-release`
+- Validated persistent install: `~/mib-navigator-validation/autonomous-five-2026-11-07`
+- Validated executable: `~/mib-navigator-validation/autonomous-five-2026-11-07/bin/mib-navigator`
+- Final evidence: `~/mib-navigator-validation/autonomous-five-2026-11-07-evidence/resumed`
   (the parent directory retains the earlier interrupted checkpoint).
 
 **Ready for owner UX review.** The validated install dependency check passed;

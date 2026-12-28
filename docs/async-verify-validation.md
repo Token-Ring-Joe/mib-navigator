@@ -74,9 +74,9 @@ Library-only filename-mismatched import checks remain in the workflow.
 
 ## Artifacts and minimum manual check
 
-- Debug: /home/synoptics/src/snmpb-next/build-linux-debug
-- ASAN: /home/synoptics/src/snmpb-next/build-linux-asan
-- Release: /home/synoptics/src/snmpb-next/build-linux-release
+- Debug: ~/src/snmpb-next/build-linux-debug
+- ASAN: ~/src/snmpb-next/build-linux-asan
+- Release: ~/src/snmpb-next/build-linux-release
 - Install: /tmp/mib-navigator-manual-validation/async-verify
 - Executable: /tmp/mib-navigator-manual-validation/async-verify/bin/mib-navigator
 

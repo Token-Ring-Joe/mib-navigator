@@ -599,7 +599,7 @@ the existing installed artifact correctly retains its pre-commit build identity.
 
     **Acceptance evidence, 2026-11-12.** *Real device (owner-authorized, Gets only):* one SNMPv3
     authPriv Get of `sysName.0` through the application's own `SnmpPlusTransport` succeeded on
-    172.16.50.32 and .34; .31 and .33 did not answer (timeout, as before). The harness read the
+    two lab switches; two others did not answer (timeout, as before). The harness read the
     credentials from the environment only and was deleted; nothing was stored. It needs the
     default `v3MP::I` the application creates at startup, which a bare harness must create too.
     *Real collection (owner's 1263-file, 69 MB Extreme Networks + Standards collection, tested on a

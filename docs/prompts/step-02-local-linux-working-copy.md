@@ -8,9 +8,9 @@ step.
 ## Background
 
 All development now happens on this Ubuntu Linux VM. Until now, the working
-tree was used from Windows and is stored on a Synology NAS:
+tree was used from Windows and is stored on a NAS:
 
-    OLD = /run/user/1001/gvfs/smb-share:server=mrincodex.local,share=ai-projects/Personal/Software/snmpb-next
+    OLD = <NAS mount>/snmpb-next
 
 It is reached through a GNOME gvfs SMB mount. That is too slow for development
 (one `git status` takes minutes), and some git commands fail there, for
@@ -38,7 +38,7 @@ New working copy:
 
 - `OLD` branch: `modernize/qt6-cmake` at `4913624`, the same as
   `origin/modernize/qt6-cmake`. Local `main` also exists.
-- Remotes: `origin` = `https://github.com/transientuser/snmpb-next.git`,
+- Remotes: `origin` = `https://github.com/<owner>/snmpb-next.git`,
   `upstream` = `https://github.com/gmfcd128/snmpb.git`.
 - No submodules, no LFS-tracked files, no stashes, and a single worktree.
 - No `.gitattributes`. `OLD` was checked out on Windows with CRLF conversion.
@@ -57,7 +57,7 @@ New working copy:
   `snmpb-next.code-workspace`, `.claude/settings.local.json`,
   `docs/redesign-plan.md`, and this prompt file. `AGENTS.md` has real
   uncommitted edits.
-- The VM's global git identity is set (`transientuser`). Do not change it.
+- The VM's global git identity is set. Do not change it.
 - Toolchain on the VM: Qt 6.11 system packages, GCC 15, CMake 4.3, Ninja.
   The project requires Qt 6.10 or newer.
 
@@ -153,19 +153,18 @@ throwaway clone under the scratch directory.
 
 ### 6. NAS backup repository
 
-*Superseded (2026-10-30): the share is now mounted at `/mnt/nas`, and the bare
-repository is `/mnt/nas/Personal/Software/git/snmpb-next.git`. The gvfs path
-below no longer applies.*
+*Superseded (2026-10-30): the share is now kernel-mounted, and the bare repository
+is on that mount. The gvfs path below no longer applies.*
 
 Create a bare repository at
-`/run/user/1001/gvfs/smb-share:server=mrincodex.local,share=ai-projects/Personal/Software/git/snmpb-next.git`,
+`<NAS mount>/git/snmpb-next.git`,
 add it to `NEW` as remote `nas`, and push all local branches and tags. This
 pushes committed history only, and the user authorized it as part of this step.
 Never push to `origin` or `upstream`.
 
 If creating or pushing to a bare repository over gvfs fails, do not try
 workarounds that touch other NAS locations. Stop this sub-step, report the
-error, and suggest alternatives (for example SSH to the Synology, or an NFS or
+error, and suggest alternatives (for example SSH to the NAS, or an NFS or
 kernel CIFS mount). The rest of the task does not depend on it.
 
 ### 7. Linux build and test baseline

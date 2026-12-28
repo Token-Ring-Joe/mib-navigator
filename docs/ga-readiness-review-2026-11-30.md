@@ -76,9 +76,9 @@ content. Their local SHA-256 values are retained with the validation artifacts.
 
 ## Local artifacts
 
-- Debug build: `/home/synoptics/src/snmpb-next/build-linux-debug`
-- Release build: `/home/synoptics/src/snmpb-next/build-linux-release`
-- Install tree: `/home/synoptics/mib-navigator-validation/ga-1.0.0/install`
-- Executable: `/home/synoptics/mib-navigator-validation/ga-1.0.0/install/bin/mib-navigator`
-- Linux archive: `/home/synoptics/mib-navigator-validation/ga-1.0.0/packages/MIB-Navigator-1.0.0-linux-x86_64.tar.gz`
-- Validation evidence: `/home/synoptics/mib-navigator-validation/verify-and-parser`
+- Debug build: `~/src/snmpb-next/build-linux-debug`
+- Release build: `~/src/snmpb-next/build-linux-release`
+- Install tree: `~/mib-navigator-validation/ga-1.0.0/install`
+- Executable: `~/mib-navigator-validation/ga-1.0.0/install/bin/mib-navigator`
+- Linux archive: `~/mib-navigator-validation/ga-1.0.0/packages/MIB-Navigator-1.0.0-linux-x86_64.tar.gz`
+- Validation evidence: `~/mib-navigator-validation/verify-and-parser`

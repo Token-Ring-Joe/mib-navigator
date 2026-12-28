@@ -53,8 +53,8 @@ does not change them. Native macOS menu relocation and Windows behavior require
 CI/platform validation. No desktop GUI or physical device was used by the agent.
 No commit or push was made.
 
-Debug build: `/home/synoptics/src/snmpb-next/build-linux-debug`.
-Release build: `/home/synoptics/src/snmpb-next/build-linux-release`.
-ASAN build: `/home/synoptics/src/snmpb-next/build-linux-asan` (workbench target).
+Debug build: `~/src/snmpb-next/build-linux-debug`.
+Release build: `~/src/snmpb-next/build-linux-release`.
+ASAN build: `~/src/snmpb-next/build-linux-asan` (workbench target).
 Install: `/tmp/mib-navigator-manual-validation/menus`.
 Executable: `/tmp/mib-navigator-manual-validation/menus/bin/mib-navigator`.

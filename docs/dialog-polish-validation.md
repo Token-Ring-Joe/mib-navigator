@@ -104,9 +104,9 @@ Compiler and offscreen warnings are recorded in the final result below.
 
 ## Stable manual-validation artifact
 
-- Debug build: `/home/synoptics/src/snmpb-next/build-linux-debug`
-- Release build: `/home/synoptics/src/snmpb-next/build-linux-release`
-- ASAN build: `/home/synoptics/src/snmpb-next/build-linux-asan`
+- Debug build: `~/src/snmpb-next/build-linux-debug`
+- Release build: `~/src/snmpb-next/build-linux-release`
+- ASAN build: `~/src/snmpb-next/build-linux-asan`
 - Install: `/tmp/mib-navigator-manual-validation/dialog-polish`
 - Executable: `/tmp/mib-navigator-manual-validation/dialog-polish/bin/mib-navigator`
 - Install dependency check: passed, no missing libraries.

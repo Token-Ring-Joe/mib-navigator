@@ -90,9 +90,9 @@ not implemented. Desktop appearance and interaction remain for owner validation.
 
 ## Manual validation artifact
 
-- Release build: `/home/synoptics/src/snmpb-next/build-linux-release`
-- Debug build: `/home/synoptics/src/snmpb-next/build-linux-debug`
-- Sanitizer build: `/home/synoptics/src/snmpb-next/build-linux-asan`
+- Release build: `~/src/snmpb-next/build-linux-release`
+- Debug build: `~/src/snmpb-next/build-linux-debug`
+- Sanitizer build: `~/src/snmpb-next/build-linux-asan`
 - Install: `/tmp/mib-navigator-manual-validation/visual-refresh`
 - Executable: `/tmp/mib-navigator-manual-validation/visual-refresh/bin/mib-navigator`
 - Dependency check: passed, no missing libraries.

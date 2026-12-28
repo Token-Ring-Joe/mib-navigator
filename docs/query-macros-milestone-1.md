@@ -10,7 +10,7 @@ retrieval and old Multiple Varbinds retirement belong to later milestones.
 
 ## Checkpoint before implementation
 
-- Local working clone: `/home/synoptics/src/snmpb-next`, branch
+- Local working clone: `~/src/snmpb-next`, branch
   `modernize/qt6-cmake`, HEAD `02a5f45`. The NAS tree is archival.
 - Prior autonomous-five and maintenance-five changes remain intentionally
   uncommitted and approved. Preserve all of them and personal `.claude/` and
@@ -18,9 +18,9 @@ retrieval and old Multiple Varbinds retirement belong to later milestones.
 - Last validated maintenance checkpoint: focused Debug 22/22, Release 10/10,
   full deterministic suite 67/67 (27 scenarios, five libsmi goldens), ASAN
   invalid-access 16/16 and strict leak checks 11/11; diff check passed.
-- Release build: `/home/synoptics/src/snmpb-next/build-linux-maintenance-release`.
-- Stable install: `/home/synoptics/mib-navigator-validation/maintenance-five-2026-11-07`.
-- Executable: `/home/synoptics/mib-navigator-validation/maintenance-five-2026-11-07/bin/mib-navigator`.
+- Release build: `~/src/snmpb-next/build-linux-maintenance-release`.
+- Stable install: `~/mib-navigator-validation/maintenance-five-2026-11-07`.
+- Executable: `~/mib-navigator-validation/maintenance-five-2026-11-07/bin/mib-navigator`.
 - Install/archive dependency checks passed; all 374 files matched, 355 installed
   MIB/PIB resources matched source/build, all 401 source hashes were unchanged.
 - Details and archive paths: [maintenance validation](maintenance-five-validation.md).
@@ -79,13 +79,13 @@ the legacy Multiple Varbinds dialog remains until milestone 4.
 - Full deterministic Debug suite 69/69 (912 s, 27 tolerance scenarios, five libsmi goldens).
 - ASAN: macro/panel/workbench 3/3 with leak detection on; launch smoke 1/1
   (leak detection off for the documented parser leaks).
-- Clean Release build `/home/synoptics/src/snmpb-next/build-linux-query-macros-m1-release`:
+- Clean Release build `~/src/snmpb-next/build-linux-query-macros-m1-release`:
   focused 11/11 (goldens, release-tree policy, macros, smoke). Only the known
   SNMP++ format and generated libsmi parser const warnings appear.
-- Install `/home/synoptics/mib-navigator-validation/query-macros-m1-2026-11-07`:
+- Install `~/mib-navigator-validation/query-macros-m1-2026-11-07`:
   release-tree verification passed, `ldd` reports no missing libraries, 333 MIBs
   and 22 PIBs match source bytes, and two headless installed runs save and restart
   the macro store (mode 0600, no stale lock).
 - `git diff --check` passed. No desktop GUI, Windows/macOS CI or SNMP device was used.
 
-Evidence: `/home/synoptics/mib-navigator-validation/query-macros-m1-2026-11-07-evidence`.
+Evidence: `~/mib-navigator-validation/query-macros-m1-2026-11-07-evidence`.

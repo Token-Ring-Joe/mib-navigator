@@ -118,17 +118,17 @@ runtime verification comes from native CI, not execution on this VM.
 
 ### Current artifacts and remaining owner acceptance
 
-- Debug build: `/home/synoptics/src/snmpb-next/build-linux-debug`
-- ASAN build: `/home/synoptics/src/snmpb-next/build-linux-asan`
-- Release build: `/home/synoptics/src/snmpb-next/build-linux-release`
-- Stable install: `/home/synoptics/mib-navigator-validation/release-five-2026-11-29/install`
-- Executable: `/home/synoptics/mib-navigator-validation/release-five-2026-11-29/install/bin/mib-navigator`
-- Unpublished handoff: `/home/synoptics/mib-navigator-validation/release-five-2026-11-29/handoff-88647fa0`
-- Evidence: `/home/synoptics/mib-navigator-validation/release-five-2026-11-29/evidence`
-- Verified private NAS recovery: `/mnt/nas/Work/Private/MIB-Navigator-Recovery/release-five-2026-11-29/completion`
+- Debug build: `~/src/snmpb-next/build-linux-debug`
+- ASAN build: `~/src/snmpb-next/build-linux-asan`
+- Release build: `~/src/snmpb-next/build-linux-release`
+- Stable install: `~/mib-navigator-validation/release-five-2026-11-29/install`
+- Executable: `~/mib-navigator-validation/release-five-2026-11-29/install/bin/mib-navigator`
+- Unpublished handoff: `~/mib-navigator-validation/release-five-2026-11-29/handoff-88647fa0`
+- Evidence: `~/mib-navigator-validation/release-five-2026-11-29/evidence`
+- Verified private NAS recovery: `<private-backup>/release-five-2026-11-29/completion`
 
 The implementation is ready for manual UX validation. Minimum Linux check: start
-`/home/synoptics/mib-navigator-validation/release-five-2026-11-29/review-password-ui.sh`,
+`~/mib-navigator-validation/release-five-2026-11-29/review-password-ui.sh`,
 try a wrong password, then the disposable password `Review-only-2026`; restart
 and try Cancel. Confirm that progress and retry feel clear. This launcher uses a synthetic MIB
 Profile/credential and separate settings/data/cache; it was prepared and
@@ -275,7 +275,7 @@ inventory, not a legal-compliance or naming-clearance determination.
 The installed, unchanged `54c13868` runtime was opened on the active GNOME
 desktop using Qt xcb/XWayland. Configuration, application data, cache, a synthetic
 `DESKTOP-QA-MIB` collection and a disposable saved community credential were
-isolated under `/home/synoptics/mib-navigator-validation/desktop-acceptance-2026-11-29`.
+isolated under `~/mib-navigator-validation/desktop-acceptance-2026-11-29`.
 No personal credential store was copied or edited, and no SNMP request was sent.
 
 Fourteen scenario checks passed: startup Ready; Automatic Profile discovery and
@@ -313,20 +313,20 @@ The test process was closed normally. A fresh before/after audit confirms all
 Evidence, screenshots, timings and the disposable fixture are under that task
 directory; `evidence/desktop-validation.json` records the checks and limits.
 A checksum-verified private NAS copy is recorded under
-`/mnt/nas/Work/Private/MIB-Navigator-Recovery/desktop-acceptance-2026-11-29`.
+`<private-backup>/desktop-acceptance-2026-11-29`.
 This follow-up changes two documentation files only; no file-scope guardrail was triggered.
 
 ### Artifacts and owner acceptance
 
-- Debug build: `/home/synoptics/src/snmpb-next/build-linux-debug`
-- ASAN build: `/home/synoptics/src/snmpb-next/build-linux-asan`
-- Successful Release build: `/home/synoptics/src/snmpb-next/build-linux-release`
-- Stable install: `/home/synoptics/mib-navigator-validation/readiness-complete-2026-11-28`
-- Executable: `/home/synoptics/mib-navigator-validation/readiness-complete-2026-11-28/bin/mib-navigator`
+- Debug build: `~/src/snmpb-next/build-linux-debug`
+- ASAN build: `~/src/snmpb-next/build-linux-asan`
+- Successful Release build: `~/src/snmpb-next/build-linux-release`
+- Stable install: `~/mib-navigator-validation/readiness-complete-2026-11-28`
+- Executable: `~/mib-navigator-validation/readiness-complete-2026-11-28/bin/mib-navigator`
 - Linux package/extraction and final native packages/evidence:
-  `/home/synoptics/mib-navigator-validation/readiness-completion-2026-11-28-evidence`
+  `~/mib-navigator-validation/readiness-completion-2026-11-28-evidence`
 - Refreshed private NAS recovery copy:
-  `/mnt/nas/Work/Private/MIB-Navigator-Recovery/readiness-completion-2026-11-28`
+  `<private-backup>/readiness-completion-2026-11-28`
 - Original emergency backup remains intact; see [the recovery record](recovery-checkpoint-2026-11-28.md).
 
 Automatable readiness work and the basic isolated Linux desktop checks above

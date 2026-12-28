@@ -2,7 +2,7 @@
 
 The owner reported suspected ESXi instability and requested an immediate project
 state audit and updates to Git and other sources before further unfinished work.
-The project working copy is `/home/synoptics/src/snmpb-next`, branch
+The project working copy is `~/src/snmpb-next`, branch
 `modernize/qt6-cmake`; the archival NAS working tree was not used or modified.
 The checkpoint starts from `67c5ff9f6aeae95423e0cb7323cf83d732a2c81a`.
 
@@ -18,8 +18,8 @@ Before Git writes, a source archive (tracked files plus nonignored untracked
 files), binary working-tree patch, Git status and full Git history bundle were
 copied to the private NAS recovery directory and SHA-256 verified:
 
-- NAS: `/mnt/nas/Work/Private/MIB-Navigator-Recovery/20261129T011200Z`
-- Local: `/home/synoptics/mib-navigator-validation/emergency-checkpoint-20261129T011200Z`
+- NAS: `<private-backup>/20261129T011200Z`
+- Local: `~/mib-navigator-validation/emergency-checkpoint-20261129T011200Z`
 - Source/history checksums: `manifest.json` in those directories.
 - Evidence/install archive: `validation-evidence-and-install.tar.gz`, with its
   independent `validation-backup.json` checksum record. Verify that record and
@@ -41,9 +41,9 @@ and code checkpoint `54c13868` passes native CI 78/78 on all three platforms.
 Missing guide installation and missing Windows MSVC runtime deployment were
 found and fixed. Fresh installed/extracted Linux workflows, native package
 inventories and `ldd` pass. Final documentation and evidence are refreshed in
-`/mnt/nas/Work/Private/MIB-Navigator-Recovery/readiness-completion-2026-11-28`.
+`<private-backup>/readiness-completion-2026-11-28`.
 The latest stable executable is
-`/home/synoptics/mib-navigator-validation/readiness-complete-2026-11-28/bin/mib-navigator`.
+`~/mib-navigator-validation/readiness-complete-2026-11-28/bin/mib-navigator`.
 See [the completed validation record](release-readiness-validation.md) for
 warnings, exact paths and remaining owner desktop/lab/release acceptance.
 The original snapshot and receipt described above remain unchanged.
@@ -80,9 +80,9 @@ from evidence files, not those session IDs or the old pending list:
    notice-only repair candidates and their manifests are backed up as evidence;
    no public release assets were changed. Deferred features remain deferred.
 
-Latest successful Release build: `/home/synoptics/src/snmpb-next/build-linux-release`.
-Verified install: `/home/synoptics/mib-navigator-validation/release-readiness-2026-11-28`.
-Executable: `/home/synoptics/mib-navigator-validation/release-readiness-2026-11-28/bin/mib-navigator`.
+Latest successful Release build: `~/src/snmpb-next/build-linux-release`.
+Verified install: `~/mib-navigator-validation/release-readiness-2026-11-28`.
+Executable: `~/mib-navigator-validation/release-readiness-2026-11-28/bin/mib-navigator`.
 Install dependency check passed. No new manual validation is requested while
 infrastructure stability is uncertain. The suspected hypervisor failure has not
 been diagnosed by this project audit.

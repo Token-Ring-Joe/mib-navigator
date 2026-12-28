@@ -355,9 +355,8 @@ into smaller steps, each with its own working build.
    Leave the old NAS working tree untouched. Do not change committed MIB file
    bytes (see Known issues). Prompt: `docs/prompts/step-02-local-linux-working-copy.md`.
    *Done (2026-10-30): the `nas` backup repository could not be created over
-   the gvfs mount (chmod unsupported). The NAS share is now kernel-mounted at
-   `/mnt/nas` (see AGENTS.md). The bare repository
-   `/mnt/nas/Personal/Software/git/snmpb-next.git` holds `main`,
+   the gvfs mount (chmod unsupported). The NAS share is now kernel-mounted
+   (see AGENTS.md). The private bare repository holds `main`,
    `modernize/qt6-cmake`, and tag `v1.0`, identical to the local refs.*
 3. **Finish or set aside in-progress work.** The uncommitted
    `startupcoordinator.*` and `workbenchshell.*` files and related edits. The
@@ -495,7 +494,7 @@ into smaller steps, each with its own working build.
     translation (`snmpreport.*`) covers all six usmStats counters and the snmpMPD
     counters, and appears in the status line above Results, the Watch row, and the
     Log. The **Log** tab (bottom panel) records every request this session: time,
-    operation, target, identity (for example "SNMPv3 synoptics (authPriv)"), the
+    operation, target, identity (for example "SNMPv3 labuser (authPriv)"), the
     object, how it ended (OK, Failed, Timeout, Refused by device, Stopped), how many
     objects, how long it took, and the plain-English detail. It never contains a
     community or passphrase, can be copied as tab-separated text for a ticket, and
@@ -590,7 +589,7 @@ into smaller steps, each with its own working build.
     the loopback scenarios `live-table-*` (real SNMP to a loopback-only agent that now answers
     real GETBULK and SNMPv1 noSuchName: sparse table, AUGMENTS, IMPLIED), each also compared
     object for object with a plain Walk of the same subtree. Checked read-only against real
-    Fabric Engine tables on 172.16.50.32 (ifTable 42 rows, ifXTable, entPhysical, rcVlan with 11
+    Fabric Engine tables on a lab switch (ifTable 42 rows, ifXTable, entPhysical, rcVlan with 11
     sparse rows, Q-BRIDGE FDB with MAC indexes, ipNetToMedia with IP indexes, dot3Stats and
     others): every table matched a plain Walk of the same subtree exactly.
 
@@ -620,8 +619,8 @@ into smaller steps, each with its own working build.
     full-app leaks remain outside this change. No desktop GUI or real devices
     were used. Windows/macOS require CI. Sixteen task files changed, no scope
     guardrail triggered, earlier work preserved, nothing committed/pushed.
-    Debug build: `/home/synoptics/src/snmpb-next/build-linux-debug`; Release build:
-    `/home/synoptics/src/snmpb-next/build-linux-release`; install:
+    Debug build: `~/src/snmpb-next/build-linux-debug`; Release build:
+    `~/src/snmpb-next/build-linux-release`; install:
     `/tmp/mib-navigator-manual-validation/table-row`; executable:
     `/tmp/mib-navigator-manual-validation/table-row/bin/mib-navigator`.
 
@@ -653,8 +652,8 @@ into smaller steps, each with its own working build.
     devices or desktop GUI.
     Windows/macOS need CI. Nine task files changed without triggering a scope
     guardrail; earlier work remains intact, nothing committed/pushed. Debug build:
-    `/home/synoptics/src/snmpb-next/build-linux-debug`; Release build:
-    `/home/synoptics/src/snmpb-next/build-linux-release`; install:
+    `~/src/snmpb-next/build-linux-debug`; Release build:
+    `~/src/snmpb-next/build-linux-release`; install:
     `/tmp/mib-navigator-manual-validation/row-discovery`; executable:
     `/tmp/mib-navigator-manual-validation/row-discovery/bin/mib-navigator`.
 
@@ -912,7 +911,7 @@ into smaller steps, each with its own working build.
     recorded application leaks remain outside this layout step; Windows/macOS need
     CI. Nine files changed with no scope guardrail triggered. No desktop GUI or
     physical device was used; no commits or pushes were made. Desktop UX review is
-    pending. Release build: `/home/synoptics/src/snmpb-next/build-linux-release`;
+    pending. Release build: `~/src/snmpb-next/build-linux-release`;
     install: `/tmp/mib-navigator-manual-validation/query-layout`;
     executable: `/tmp/mib-navigator-manual-validation/query-layout/bin/mib-navigator`.
     Owner verified Watch behavior after the layout correction (2026-11-02).
@@ -941,7 +940,7 @@ into smaller steps, each with its own working build.
     no desktop GUI or physical devices were used, and nothing was committed/pushed.
     Owner verified MIB-only Problems visibility after generating problems (2026-11-02).
     Build:
-    `/home/synoptics/src/snmpb-next/build-linux-release`; install:
+    `~/src/snmpb-next/build-linux-release`; install:
     `/tmp/mib-navigator-manual-validation/mib-problems`; executable:
     `/tmp/mib-navigator-manual-validation/mib-problems/bin/mib-navigator`.
 18c. **Look.** Fusion style with Light, Dark and Follow-system themes. Remove
@@ -989,8 +988,8 @@ into smaller steps, each with its own working build.
     No desktop GUI or real devices were used. Forty task files (including 17
     SVGs) changed; no scope guardrail triggered. Earlier uncommitted work was
     preserved; nothing was committed/pushed. Debug build:
-    `/home/synoptics/src/snmpb-next/build-linux-debug`; Release build:
-    `/home/synoptics/src/snmpb-next/build-linux-release`; install:
+    `~/src/snmpb-next/build-linux-debug`; Release build:
+    `~/src/snmpb-next/build-linux-release`; install:
     `/tmp/mib-navigator-manual-validation/appearance`; executable:
     `/tmp/mib-navigator-manual-validation/appearance/bin/mib-navigator`.
 18d. **Menus, Settings and Help.** Implemented, with owner corrections

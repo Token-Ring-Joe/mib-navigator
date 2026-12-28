@@ -63,8 +63,7 @@ Primary development platform:
 - GCC
 - CMake with Ninja
 - VS Code
-- GitHub (`origin`), plus a backup bare repository on the Synology NAS
-  (`nas`)
+- GitHub (`origin`), plus a private backup bare repository (`nas`)
 - Branch: `modernize/qt6-cmake`
 
 All development happens on the Linux VM.
@@ -74,30 +73,20 @@ Working copy location:
 - The working copy is a git clone on the VM's local disk:
   `~/src/snmpb-next`. Builds, tests, and git operations run there.
 - The former working tree on the NAS share is archival after Redesign Plan
-  step 2. It is at `/mnt/nas/Personal/Software/snmpb-next`. Do not develop,
-  build, or run git in it, and do not delete it. The user retires it.
+  step 2. Do not develop, build, or run git in it, and do not delete it. The
+  user retires it.
 - Back up by pushing committed history to the `nas` remote, only when the user
   asks.
 
 NAS share:
 
-- The Synology share `//172.16.20.249/AI-Projects` is mounted at `/mnt/nas`
-  by a kernel CIFS entry in `/etc/fstab` (systemd automount: it mounts on first
-  access, unmounts after 10 idle minutes, and `nofail` keeps a missing NAS from
-  blocking boot). Credentials are in the root-only
-  `/etc/samba/nas-synoptics.creds`. Never put credentials in the repository,
-  docs, prompts, or command lines.
-- The `nas` remote is `/mnt/nas/Personal/Software/git/snmpb-next.git`, a bare
-  repository. It is the only NAS location git should touch.
-- Use `/mnt/nas`, never the GNOME gvfs path under `/run/user/1001/gvfs/`. The
-  gvfs mount is slow, does not support chmod, and some git commands fail there.
-  Do not build or run tests on any NAS path.
-- If `/mnt/nas` looks empty, run `ls /mnt/nas/Personal` to trigger the
-  automount. If it still fails, check `systemctl status mnt-nas.automount` and
-  `sudo dmesg | grep -i cifs`.
-- The VM is on an isolated AI VLAN that can reach only the NAS and the internet.
-  The NAS account is limited to the folder AI may change. No real SNMP devices
-  are reachable from the VM, which matches the SNMP / Network Safety rules.
+- Machine-specific details (share, mount point, paths) are in
+  `AGENTS.local.md`, which is not tracked. Read it if it exists. Never copy its
+  contents into the repository, docs, prompts, or commit messages.
+- Never put credentials in the repository, docs, prompts, or command lines.
+- The `nas` remote is a bare repository. It is the only NAS location git should
+  touch.
+- Do not build or run tests on any NAS path.
 
 Windows and macOS remain supported targets. They are built and tested by GitHub
 Actions CI, not locally. Do not introduce Linux-only behavior; keep platform

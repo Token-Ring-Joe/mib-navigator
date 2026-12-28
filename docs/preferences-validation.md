@@ -75,8 +75,8 @@ timeout, click OK and reopen to confirm it saved. Choose your preferred value af
 No desktop GUI or real SNMP device was used by the agent. Windows/macOS need CI.
 No commit or push was made.
 
-Debug build: `/home/synoptics/src/snmpb-next/build-linux-debug`.
-Release build: `/home/synoptics/src/snmpb-next/build-linux-release`.
-ASAN build: `/home/synoptics/src/snmpb-next/build-linux-asan`.
+Debug build: `~/src/snmpb-next/build-linux-debug`.
+Release build: `~/src/snmpb-next/build-linux-release`.
+ASAN build: `~/src/snmpb-next/build-linux-asan`.
 Install: `/tmp/mib-navigator-manual-validation/preferences`.
 Executable: `/tmp/mib-navigator-manual-validation/preferences/bin/mib-navigator`.

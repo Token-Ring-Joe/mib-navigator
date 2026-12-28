@@ -2,7 +2,7 @@
 
 ## Current workstream
 
-The working clone is `/home/synoptics/src/snmpb-next`, branch
+The working clone is `~/src/snmpb-next`, branch
 `modernize/qt6-cmake`, HEAD `02a5f45`. The NAS working tree remains archival.
 The initial worktree had 92 modified/untracked file entries from approved
 follow-up, maintenance and Query Macros milestone 1 work, plus personal files.
@@ -66,10 +66,10 @@ there is no merge/save-as recovery workflow.
 
 ## Validated artifact and minimum owner check
 
-- Debug build: `/home/synoptics/src/snmpb-next/build-linux-debug`
-- Release build: `/home/synoptics/src/snmpb-next/build-linux-query-macros-m1-release`
-- Install: `/home/synoptics/mib-navigator-validation/resume-2026-11-08`
-- Executable: `/home/synoptics/mib-navigator-validation/resume-2026-11-08/bin/mib-navigator`
+- Debug build: `~/src/snmpb-next/build-linux-debug`
+- Release build: `~/src/snmpb-next/build-linux-query-macros-m1-release`
+- Install: `~/mib-navigator-validation/resume-2026-11-08`
+- Executable: `~/mib-navigator-validation/resume-2026-11-08/bin/mib-navigator`
 - Dependency check: passed; no missing libraries.
 
 Open this executable, create a macro in Query > Macros, add an object, Save,

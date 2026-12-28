@@ -98,7 +98,7 @@ No exact member currently declares any of the 39 identities actually seen reject
 
 ## 3. Complete unauthorized-module set (from the real deployed-build manual test log)
 
-Log analyzed: `C:/Users/Joseph/AppData/Local/SnmpB/logs/MIB-Navigator-20260902-130333-190-PID19208.log` (copied read-only into the isolated scratch directory; original untouched).
+Log analyzed: `%USERPROFILE%/AppData/Local/SnmpB/logs/MIB-Navigator-20260902-130333-190-PID19208.log` (copied read-only into the isolated scratch directory; original untouched).
 
 The single "MIB Environment authorization failed" event at `latest.log:375` reports:
 
@@ -159,8 +159,8 @@ The primary category is **REQUIRED-BUT-MISSING** for all 60 identities, with **s
 - Alternate physical providers known in Catalog (4 total):
   - `C:/projects/snmpb-next/build-graph-presentation/app/mibs/ATM-TC-MIB` (stale build-tree artifact)
   - `C:/Save/ExtremeMibs/atm_tc.mib` (stale personal cache copy)
-  - `.../OneDrive/.../MIBs/Standards/ATM-TC-MIB` (live)
-  - `.../OneDrive/.../MIBs/Extreme Networks/Fabric Engine/atm_tc.mib` (live, filename-mismatch/vendor form — matches the historically expected `ATM-TC-MIB → atm_tc.mib` mapping)
+  - `.../MIBs/Standards/ATM-TC-MIB` (live)
+  - `.../MIBs/Extreme Networks/Fabric Engine/atm_tc.mib` (live, filename-mismatch/vendor form — matches the historically expected `ATM-TC-MIB → atm_tc.mib` mapping)
 - File libsmi actually loaded: `Standards/ATM-TC-MIB` (per the real deployed-build log)
 - Why libsmi chose that file: it is not an intentional "provider precedence" choice by the application — it is whatever `smiLoadModule`/import-resolution finds first on libsmi's internal search path, which is currently seeded with `Fabric Engine;Standards;Unassigned` in that order but libsmi resolves *by declared module identity* against files it can see across the whole path, and `Standards/ATM-TC-MIB`'s filename is an exact identity match, which libsmi/its module-name index tends to prefer over a filename that requires content-parsing to discover the identity (`atm_tc.mib`). This is a libsmi/search-path artifact, not an application-level decision.
 - Should dependency-first exact loading have prevented substitution? Yes in principle, but it never engages here because **no exact Profile member exists for ATM-TC-MIB at all** — there is nothing to load first.
@@ -347,11 +347,11 @@ Sufficient and necessary for **authorization correctness** (§9) — it must not
 
 ## Data sources used (all read-only; nothing modified in place)
 
-- `C:/Users/Joseph/AppData/Local/SnmpB/mibs/profiles-v1.json` (copied to isolated scratch dir for analysis)
-- `C:/Users/Joseph/AppData/Local/SnmpB/mibs/dependency-index-v1.json` (copied to isolated scratch dir for analysis)
-- `C:/Users/Joseph/AppData/Local/SnmpB/logs/MIB-Navigator-20260902-130333-190-PID19208.log` (copied to isolated scratch dir for analysis)
-- `C:/Users/Joseph/OneDrive/Documents/MIB Navigator/MIBs/{Standards,Unassigned,Extreme Networks/Fabric Engine}` (directory listings only)
+- `%USERPROFILE%/AppData/Local/SnmpB/mibs/profiles-v1.json` (copied to isolated scratch dir for analysis)
+- `%USERPROFILE%/AppData/Local/SnmpB/mibs/dependency-index-v1.json` (copied to isolated scratch dir for analysis)
+- `%USERPROFILE%/AppData/Local/SnmpB/logs/MIB-Navigator-20260902-130333-190-PID19208.log` (copied to isolated scratch dir for analysis)
+- `%USERPROFILE%/Documents/MIB Navigator/MIBs/{Standards,Unassigned,Extreme Networks/Fabric Engine}` (directory listings only)
 - `app/mibprofile.cpp`, `app/mibprofile.h` (read-only source inspection)
 - `AGENTS.md`
 
-All temporary analysis scripts and copied data were written only under the session scratch directory (`C:\Users\Joseph\AppData\Local\Temp\claude\c--Projects-snmpb-next\...\scratchpad`) and are not tracked by git.
+All temporary analysis scripts and copied data were written only under the session scratch directory (`%USERPROFILE%\AppData\Local\Temp\claude\c--Projects-snmpb-next\...\scratchpad`) and are not tracked by git.
