@@ -92,9 +92,9 @@ Implementation is ready for manual UX validation.
 
 Exact artifacts:
 
-- Debug: /home/synoptics/src/snmpb-next/build-linux-debug
-- ASAN: /home/synoptics/src/snmpb-next/build-linux-asan
-- Release: /home/synoptics/src/snmpb-next/build-linux-release
+- Debug: ~/src/snmpb-next/build-linux-debug
+- ASAN: ~/src/snmpb-next/build-linux-asan
+- Release: ~/src/snmpb-next/build-linux-release
 - Install: /tmp/mib-navigator-manual-validation/verification-chooser
 - Executable: /tmp/mib-navigator-manual-validation/verification-chooser/bin/mib-navigator
 

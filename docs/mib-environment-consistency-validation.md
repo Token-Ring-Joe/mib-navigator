@@ -110,8 +110,8 @@ Ready for manual UX validation:
 2. Run Library → Check Dependencies and switch tabs or select another MIB while it runs.
 3. Confirm the window stays responsive and the selected Profile/Tree is correct afterward.
 
-Debug build: `/home/synoptics/src/snmpb-next/build-linux-debug`.
-Release build: `/home/synoptics/src/snmpb-next/build-linux-release`.
+Debug build: `~/src/snmpb-next/build-linux-debug`.
+Release build: `~/src/snmpb-next/build-linux-release`.
 Install: `/tmp/mib-navigator-manual-validation/dependency-responsive`.
 Executable: `/tmp/mib-navigator-manual-validation/dependency-responsive/bin/mib-navigator`.
 Install dependency check: **passed; no missing libraries**.

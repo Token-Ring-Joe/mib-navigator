@@ -132,9 +132,9 @@ Windows/macOS need GitHub Actions verification; no push was made to trigger CI.
 No commits, pushes or generated `manual-validation/` files were made. Existing
 uncommitted MIB fixes and personal untracked files were preserved.
 
-Latest successful Debug build: `/home/synoptics/src/snmpb-next/build-linux-debug`.
-Release build: `/home/synoptics/src/snmpb-next/build-linux-release`.
-ASAN build: `/home/synoptics/src/snmpb-next/build-linux-asan`.
+Latest successful Debug build: `~/src/snmpb-next/build-linux-debug`.
+Release build: `~/src/snmpb-next/build-linux-release`.
+ASAN build: `~/src/snmpb-next/build-linux-asan`.
 Install: `/tmp/mib-navigator-manual-validation/traps`.
 Executable: `/tmp/mib-navigator-manual-validation/traps/bin/mib-navigator`.
 Installed dependency check: **passed; no missing libraries**. Ready for desktop UX

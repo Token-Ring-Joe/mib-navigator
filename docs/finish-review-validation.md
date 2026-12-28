@@ -120,18 +120,18 @@ does not establish a leak-free application. Windows/macOS await platform CI.
 
 Builds are on the active VM-local clone:
 
-- Debug: `/home/synoptics/src/snmpb-next/build-linux-debug`
-- ASAN: `/home/synoptics/src/snmpb-next/build-linux-asan`
-- Release: `/home/synoptics/src/snmpb-next/build-linux-release`
-- Persistent install: `/home/synoptics/mib-navigator-validation/finish-review-2026-11-07`
-- Executable: `/home/synoptics/mib-navigator-validation/finish-review-2026-11-07/bin/mib-navigator`
+- Debug: `~/src/snmpb-next/build-linux-debug`
+- ASAN: `~/src/snmpb-next/build-linux-asan`
+- Release: `~/src/snmpb-next/build-linux-release`
+- Persistent install: `~/mib-navigator-validation/finish-review-2026-11-07`
+- Executable: `~/mib-navigator-validation/finish-review-2026-11-07/bin/mib-navigator`
 
 The old temporary installs vanished after reboot. This successful replacement is
 outside the repository and survives reboot. Evidence, per-stage exit statuses,
 detailed full-suite output, compiler warnings, source manifests and the final
 static audit are under:
 
-`/home/synoptics/mib-navigator-validation/finish-review-2026-11-07-evidence`
+`~/mib-navigator-validation/finish-review-2026-11-07-evidence`
 
 The owner **approved the accumulated work and authorized a local commit on
 2026-11-07**. Approval closes this finishing checkpoint; it does not assert a new

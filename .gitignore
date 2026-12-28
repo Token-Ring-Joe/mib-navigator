@@ -18,3 +18,4 @@ libsmi/config.h
 build-*
 build/
 /manual-validation/
+AGENTS.local.md

@@ -65,9 +65,9 @@ removed. The scoped regression uses the ordinary MIB-II chooser workflow.
 
 Build directories:
 
-- Debug: /home/synoptics/src/snmpb-next/build-linux-debug
-- AddressSanitizer: /home/synoptics/src/snmpb-next/build-linux-asan
-- Release: /home/synoptics/src/snmpb-next/build-linux-release
+- Debug: ~/src/snmpb-next/build-linux-debug
+- AddressSanitizer: ~/src/snmpb-next/build-linux-asan
+- Release: ~/src/snmpb-next/build-linux-release
 - Install: /tmp/mib-navigator-manual-validation/verify-crash
 - Executable: /tmp/mib-navigator-manual-validation/verify-crash/bin/mib-navigator
 

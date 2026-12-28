@@ -128,14 +128,14 @@ validation cannot establish native Windows/macOS behavior.
 
 ## Artifacts and final status review
 
-- Debug build: `/home/synoptics/src/snmpb-next/build-linux-debug`
-- ASAN build: `/home/synoptics/src/snmpb-next/build-linux-asan`
-- Latest successful Release build: `/home/synoptics/src/snmpb-next/build-linux-maintenance-release`
-- Stable verified install: `/home/synoptics/mib-navigator-validation/maintenance-five-2026-11-07`
-- Executable: `/home/synoptics/mib-navigator-validation/maintenance-five-2026-11-07/bin/mib-navigator`
-- Verified Linux TGZ: `/home/synoptics/mib-navigator-validation/maintenance-five-2026-11-07-evidence/packages/MIB-Navigator-1.0.0-rc1-linux-x86_64.tar.gz`
-- Extracted tree: `/home/synoptics/mib-navigator-validation/maintenance-five-2026-11-07-evidence/extracted-package/MIB-Navigator-1.0.0-rc1-linux-x86_64`
-- Evidence: `/home/synoptics/mib-navigator-validation/maintenance-five-2026-11-07-evidence`
+- Debug build: `~/src/snmpb-next/build-linux-debug`
+- ASAN build: `~/src/snmpb-next/build-linux-asan`
+- Latest successful Release build: `~/src/snmpb-next/build-linux-maintenance-release`
+- Stable verified install: `~/mib-navigator-validation/maintenance-five-2026-11-07`
+- Executable: `~/mib-navigator-validation/maintenance-five-2026-11-07/bin/mib-navigator`
+- Verified Linux TGZ: `~/mib-navigator-validation/maintenance-five-2026-11-07-evidence/packages/MIB-Navigator-1.0.0-rc1-linux-x86_64.tar.gz`
+- Extracted tree: `~/mib-navigator-validation/maintenance-five-2026-11-07-evidence/extracted-package/MIB-Navigator-1.0.0-rc1-linux-x86_64`
+- Evidence: `~/mib-navigator-validation/maintenance-five-2026-11-07-evidence`
 
 Current platform/lab/release-owner decisions and deferred work remain in
 the source-tree `docs/outstanding-tasks.md`. Query Macros remains deferred pending the owner's status review. Native Windows/macOS CI, desktop UX,
